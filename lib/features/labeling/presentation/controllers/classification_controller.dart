@@ -4,12 +4,12 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/ui/save_status.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
-import '../../../transactions/presentation/controllers/transactions_page_controller.dart';
 import '../../data/labeling_repository.dart';
 import '../../domain/classification_target.dart';
 import '../../domain/label_form.dart';
 import '../../domain/label_validator.dart';
 import '../label_rule_messages.dart';
+import 'label_reads.dart';
 
 part 'classification_controller.freezed.dart';
 
@@ -126,10 +126,8 @@ class ClassificationController extends AsyncNotifier<ClassificationState> {
           saveState: SaveState.saved,
         ),
       );
-      // The A-01 list shows the new label when the analyst goes back.
-      ref
-        ..invalidate(transactionsPageProvider)
-        ..invalidate(transactionsUnlabeledCountProvider);
+      // The tables, the customer view and the progress show the new label.
+      invalidateLabelReads(ref);
       return true;
     } on Failure catch (failure) {
       if (!ref.mounted) return false;
