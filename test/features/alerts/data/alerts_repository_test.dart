@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monedasegura/core/domain/alert_status.dart';
-import 'package:monedasegura/core/domain/catalog_models.dart';
 import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/severity.dart';
@@ -68,6 +67,9 @@ void main() {
   late AlertsRepository repository;
   late Uri? request;
   late Map<String, String> requestHeaders;
+  late String method;
+  late String requestBody;
+  late int requestCount;
   var status = HttpStatus.partialContent;
   late String body;
 
@@ -75,19 +77,23 @@ void main() {
     status = HttpStatus.partialContent;
     body = jsonEncode([_row()]);
     request = null;
+    requestCount = 0;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    server.listen((incoming) {
+    server.listen((incoming) async {
       request = incoming.uri;
+      method = incoming.method;
+      requestCount++;
       requestHeaders = {
         'prefer': incoming.headers.value('prefer') ?? '',
         'accept': incoming.headers.value('accept') ?? '',
       };
+      requestBody = await utf8.decoder.bind(incoming).join();
       incoming.response
         ..statusCode = status
         ..headers.contentType = ContentType.json
         ..headers.set('content-range', '0-0/37')
         ..write(body);
-      incoming.response.close();
+      await incoming.response.close();
     });
     client = SupabaseClient(
       'http://127.0.0.1:${server.port}',
@@ -251,188 +257,116 @@ void main() {
   });
 
   group('resolve', () {
-    // `ATO` (id 1) is what the alert suggests; `SIM` (id 7) is another type.
-    const fraudTypes = [
-      CatalogFraudType(
-        id: 1,
-        code: 'ATO',
-        name: 'Robo de cuenta',
-        description: '',
-        colorHex: '#000000',
-      ),
-      CatalogFraudType(
-        id: 7,
-        code: 'SIM',
-        name: 'SIM swap',
-        description: '',
-        colorHex: '#000000',
-      ),
-    ];
+    const reclassify = ResolveAlertInput(
+      alertId: 'a1',
+      action: ResolveAlertAction.reclassify,
+      finalTypeId: 7,
+      confidence: ConfidenceLevel.high,
+      severity: Severity.high,
+      justification: 'Lo engañaron por teléfono.',
+      excludedTransactionIds: [12],
+    );
 
-    void answerWithAlert({String alertStatus = 'pending'}) {
+    // What `resolve_alert` returns: the alert row, which the app does not read.
+    void answerResolved() {
       status = HttpStatus.ok;
-      body = jsonEncode([
-        {
-          'status': alertStatus,
-          'suggested_type': {'code': 'ATO'},
-          'ai_alert_transactions': [
-            {'transaction_id': 11},
-            {'transaction_id': 12},
-          ],
-        },
-      ]);
+      body = jsonEncode({'id': 'a1', 'status': 'reclassified'});
     }
 
-    Future<void> resolve(ResolveAlertInput input) => repository.resolve(
-      input,
-      fraudTypes: fraudTypes,
-      analystId: 'an1',
-      analystName: 'Laura Gómez',
-    );
+    void answerWithError(String code, String message) {
+      status = HttpStatus.badRequest;
+      body = jsonEncode({'code': code, 'message': message});
+    }
 
-    const confirm = ResolveAlertInput(
-      alertId: 'a1',
-      action: ResolveAlertAction.confirm,
-      severity: Severity.high,
-    );
+    Map<String, dynamic> sent() =>
+        jsonDecode(requestBody) as Map<String, dynamic>;
 
-    test(
-      'confirming sets the status in the store and labels the transactions',
-      () async {
-        answerWithAlert();
+    test('calls resolve_alert with everything the dialog sends', () async {
+      answerResolved();
 
-        await resolve(confirm);
+      await repository.resolve(reclassify);
 
-        expect(localWrites.alertStatusFor('a1'), AlertStatus.confirmed);
-        final resolution = localWrites.alertResolutionFor('a1')!;
-        expect(resolution.finalType, FraudType.accountTakeover);
-        expect(resolution.analystName, 'Laura Gómez');
-        final label = localWrites.labelFor(11)!;
-        expect(label.values.verdict, Verdict.fraud);
-        expect(label.values.fraudTypes, [FraudType.accountTakeover]);
-        expect(label.values.severity, Severity.high);
-        expect(label.values.confidence, ConfidenceLevel.high);
-        expect(localWrites.labelFor(12), isNotNull);
-      },
-    );
-
-    test('unchecked transactions keep their label', () async {
-      answerWithAlert();
-
-      await resolve(confirm.copyWith(excludedTransactionIds: [12]));
-
-      expect(localWrites.labelFor(11), isNotNull);
-      expect(localWrites.labelFor(12), isNull);
+      expect(method, 'POST');
+      expect(request!.path, '/rest/v1/rpc/resolve_alert');
+      expect(sent(), {
+        'p_alert_id': 'a1',
+        'p_action': 'reclassified',
+        'p_confidence': 3,
+        'p_final_type_id': 7,
+        'p_severity': 'high',
+        'p_justification': 'Lo engañaron por teléfono.',
+        'p_excluded_transaction_ids': [12],
+      });
     });
 
-    test('rejecting labels the transactions as not fraud', () async {
-      answerWithAlert();
+    test('rejecting sends no type and no severity', () async {
+      answerResolved();
 
-      await resolve(
+      await repository.resolve(
         const ResolveAlertInput(
           alertId: 'a1',
           action: ResolveAlertAction.reject,
+          confidence: ConfidenceLevel.veryHigh,
+          justification: 'El cliente reconoce la compra.',
         ),
       );
 
-      expect(localWrites.alertStatusFor('a1'), AlertStatus.rejected);
-      expect(localWrites.alertResolutionFor('a1')!.finalType, isNull);
-      final label = localWrites.labelFor(11)!;
-      expect(label.values.verdict, Verdict.notFraud);
-      expect(label.values.fraudTypes, isEmpty);
-      expect(label.values.severity, isNull);
+      expect(sent()['p_action'], 'rejected');
+      expect(sent()['p_final_type_id'], isNull);
+      expect(sent()['p_severity'], isNull);
+      expect(sent()['p_excluded_transaction_ids'], isEmpty);
     });
 
-    test('reclassifying takes the type that the analyst chose', () async {
-      answerWithAlert();
+    // The database checks the status under a lock, and the label is in the database.
+    test('makes one request and keeps nothing in memory', () async {
+      answerResolved();
 
-      await resolve(
-        confirm.copyWith(action: ResolveAlertAction.reclassify, finalTypeId: 7),
-      );
+      await repository.resolve(reclassify);
 
-      expect(localWrites.alertStatusFor('a1'), AlertStatus.reclassified);
-      expect(
-        localWrites.alertResolutionFor('a1')!.finalType,
-        FraudType.simSwap,
-      );
-    });
-
-    test('throws a conflict when the database has it resolved', () async {
-      answerWithAlert(alertStatus: 'confirmed');
-
-      await expectLater(
-        resolve(confirm),
-        throwsA(
-          isA<ConflictFailure>().having(
-            (failure) => failure.key,
-            'key',
-            'alert_already_resolved',
-          ),
-        ),
-      );
+      expect(requestCount, 1);
       expect(localWrites.alertStatusFor('a1'), isNull);
+      expect(localWrites.labelFor(11), isNull);
     });
 
-    test('throws a conflict when this session already resolved it', () async {
-      answerWithAlert();
-      await resolve(confirm);
+    Future<void> expectFailure(String key, Matcher failure) async {
+      answerWithError('P0001', key);
+      await expectLater(repository.resolve(reclassify), throwsA(failure));
+    }
 
-      await expectLater(
-        resolve(confirm.copyWith(action: ResolveAlertAction.reject)),
-        throwsA(isA<ConflictFailure>()),
+    test('the second analyst gets a conflict', () async {
+      await expectFailure(
+        'alert_already_resolved',
+        isA<ConflictFailure>().having(
+          (failure) => failure.key,
+          'key',
+          'alert_already_resolved',
+        ),
       );
-      expect(localWrites.alertStatusFor('a1'), AlertStatus.confirmed);
     });
 
     test('throws notFound when there is no such alert', () async {
-      status = HttpStatus.ok;
-      body = jsonEncode([]);
-
-      await expectLater(resolve(confirm), throwsA(isA<NotFoundFailure>()));
+      await expectFailure('alert_not_found', isA<NotFoundFailure>());
     });
 
-    Future<void> expectInvalid(ResolveAlertInput input, String key) async {
-      answerWithAlert();
-      await expectLater(
-        resolve(input),
-        throwsA(
-          isA<ValidationFailure>().having((failure) => failure.key, 'key', key),
+    test('a rule the database rejects keeps its key', () async {
+      await expectFailure(
+        'final_type_must_differ',
+        isA<ValidationFailure>().having(
+          (failure) => failure.key,
+          'key',
+          'final_type_must_differ',
         ),
       );
-      expect(localWrites.alertStatusFor(input.alertId), isNull);
-    }
+    });
 
-    test(
-      'mirrors the rules of the RPC and saves nothing when they fail',
-      () async {
-        await expectInvalid(
-          confirm.copyWith(severity: null),
-          'severity_required',
-        );
-        await expectInvalid(
-          const ResolveAlertInput(
-            alertId: 'a1',
-            action: ResolveAlertAction.reject,
-            severity: Severity.low,
-          ),
-          'severity_not_allowed',
-        );
-        await expectInvalid(
-          confirm.copyWith(action: ResolveAlertAction.reclassify),
-          'fraud_type_required',
-        );
-        await expectInvalid(
-          confirm.copyWith(
-            action: ResolveAlertAction.reclassify,
-            finalTypeId: 1,
-          ),
-          'final_type_must_differ',
-        );
-        await expectInvalid(
-          confirm.copyWith(confidence: ConfidenceLevel.low, justification: ' '),
-          'justification_required',
-        );
-      },
-    );
+    test('a caller that is not an analyst is forbidden', () async {
+      status = HttpStatus.forbidden;
+      body = jsonEncode({'code': '42501', 'message': 'permission denied'});
+
+      await expectLater(
+        repository.resolve(reclassify),
+        throwsA(isA<ForbiddenFailure>()),
+      );
+    });
   });
 }

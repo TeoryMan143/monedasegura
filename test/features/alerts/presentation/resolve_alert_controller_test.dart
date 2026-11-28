@@ -14,6 +14,8 @@ import 'package:monedasegura/features/alerts/domain/alert_transaction.dart';
 import 'package:monedasegura/features/alerts/domain/resolve_alert_input.dart';
 import 'package:monedasegura/features/alerts/presentation/controllers/alerts_providers.dart';
 import 'package:monedasegura/features/alerts/presentation/controllers/resolve_alert_controller.dart';
+import 'package:monedasegura/features/audit/domain/label_history.dart';
+import 'package:monedasegura/features/audit/presentation/controllers/label_history_controller.dart';
 import 'package:monedasegura/features/labeling/domain/label_form.dart';
 
 final _detail = AlertDetail(
@@ -84,6 +86,7 @@ void main() {
   late List<ResolveAlertInput> sent;
   late Failure? failToThrow;
   late int detailLoads;
+  late int historyLoads;
   const alertId = 'a1';
   final provider = resolveAlertControllerProvider(alertId);
 
@@ -95,6 +98,11 @@ void main() {
           return _detail;
         }),
         fraudTypesProvider.overrideWith((ref) async => _fraudTypes),
+        // One of the reads that show labels: the N-03 history of a transaction.
+        labelHistoryProvider(10).overrideWith((ref) async {
+          historyLoads++;
+          return const LabelHistory(entries: [], alerts: []);
+        }),
         resolveAlertProvider.overrideWithValue((input) async {
           final failure = failToThrow;
           if (failure != null) throw failure;
@@ -106,7 +114,8 @@ void main() {
     // autoDispose: the listeners keep them alive as the window would.
     container
       ..listen(provider, (_, _) {})
-      ..listen(alertDetailProvider(alertId), (_, _) {});
+      ..listen(alertDetailProvider(alertId), (_, _) {})
+      ..listen(labelHistoryProvider(10), (_, _) {});
     return container;
   }
 
@@ -116,6 +125,7 @@ void main() {
     sent = [];
     failToThrow = null;
     detailLoads = 0;
+    historyLoads = 0;
     container = createContainer();
   });
 
@@ -186,6 +196,16 @@ void main() {
 
       expect(sent.single.finalTypeId, 2);
       expect(sent.single.action, ResolveAlertAction.reclassify);
+    });
+
+    test('a resolution reloads the reads that show labels', () async {
+      await container.read(labelHistoryProvider(10).future);
+      notifier().change(_confirmForm, LabelField.severity);
+
+      await notifier().submit();
+      await container.read(labelHistoryProvider(10).future);
+
+      expect(historyLoads, 2);
     });
 
     test('the unchecked transactions travel as excluded', () async {

@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:monedasegura/core/catalogs/catalog_providers.dart';
-import 'package:monedasegura/core/domain/catalog_models.dart';
 import 'package:monedasegura/core/errors/failure.dart';
 import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
 import 'package:monedasegura/core/realtime/realtime_service.dart';
@@ -44,14 +42,7 @@ void main() {
     pending = [6, 5];
     when(() => repository.countPending())
         .thenAnswer((_) async => pending.removeAt(0));
-    when(
-      () => repository.resolve(
-        any(),
-        fraudTypes: any(named: 'fraudTypes'),
-        analystId: any(named: 'analystId'),
-        analystName: any(named: 'analystName'),
-      ),
-    ).thenAnswer((_) async {});
+    when(() => repository.resolve(any())).thenAnswer((_) async {});
   });
 
   ProviderContainer createContainer() {
@@ -60,9 +51,6 @@ void main() {
         alertsRepositoryProvider.overrideWithValue(repository),
         realtimeServiceProvider.overrideWithValue(realtime = fakeRealtime()),
         sessionProvider.overrideWith(_SignedIn.new),
-        fraudTypesProvider.overrideWith(
-          (ref) async => const <CatalogFraudType>[],
-        ),
       ],
     );
     addTearDown(container.dispose);

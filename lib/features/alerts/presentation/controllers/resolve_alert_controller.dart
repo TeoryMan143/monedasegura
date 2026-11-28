@@ -7,8 +7,8 @@ import '../../../../core/domain/fraud_type.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/ui/save_status.dart';
 import '../../../labeling/domain/label_form.dart';
+import '../../../labeling/presentation/controllers/label_reads.dart';
 import '../../../labeling/presentation/label_rule_messages.dart';
-import '../../../transactions/presentation/controllers/transactions_page_controller.dart';
 import '../../domain/alert_detail.dart';
 import '../../domain/resolve_alert_input.dart';
 import '../../domain/resolve_validator.dart';
@@ -117,9 +117,9 @@ class ResolveAlertController extends Notifier<ResolveAlertState> {
       if (!ref.mounted) return true;
 
       state = state.copyWith(saveState: SaveState.saved);
-      ref
-        ..invalidate(transactionsPageProvider)
-        ..invalidate(transactionsUnlabeledCountProvider);
+      // The resolution labels transactions: every read that shows them reloads, as
+      // after N-02. resolveAlertProvider already reloaded the inbox and the detail.
+      invalidateLabelReads(ref);
       return true;
     } on Failure catch (failure) {
       if (!ref.mounted) return false;

@@ -5,7 +5,6 @@ import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
 import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/features/auth/data/auth_repository.dart';
 import 'package:monedasegura/features/auth/data/fake_auth_repository.dart';
-import 'package:monedasegura/features/auth/presentation/controllers/session_controller.dart';
 
 void main() {
   test('channels open after sign in and close on sign out', () async {
