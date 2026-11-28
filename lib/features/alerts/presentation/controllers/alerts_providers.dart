@@ -4,6 +4,7 @@ import '../../../../core/catalogs/catalog_providers.dart';
 import '../../../../core/domain/page_result.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/local_writes/local_writes_provider.dart';
+import '../../../../core/realtime/realtime_service.dart';
 import '../../../../core/supabase/supabase_client_provider.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../data/alerts_repository.dart';
@@ -60,7 +61,23 @@ final resolveAlertProvider =
               analystId: analyst.id,
               analystName: analyst.fullName,
             );
-        ref.invalidate(alertsPageProvider);
+        ref
+          ..invalidate(alertsPageProvider)
+          // The side menu counter drops at once, without waiting for Realtime.
+          ..invalidate(pendingAlertsCountProvider);
         ref.invalidate(alertDetailProvider(input.alertId));
       };
     }, name: 'resolveAlertProvider');
+
+/// Pending alerts for the counter next to «Alertas IA» in the side menu (HU-06, HU-16).
+///
+/// Reloads when Realtime reports alert changes: a new alert from the AI, or one that
+/// another analyst resolved. The feature only listens to the realtime service.
+final pendingAlertsCountProvider = FutureProvider.autoDispose<int>((ref) {
+  final subscription = ref
+      .watch(realtimeServiceProvider)
+      .alertsChanged
+      .listen((_) => ref.invalidateSelf());
+  ref.onDispose(subscription.cancel);
+  return ref.watch(alertsRepositoryProvider).countPending();
+}, name: 'pendingAlertsCountProvider');
