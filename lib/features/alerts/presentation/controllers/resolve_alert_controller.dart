@@ -7,6 +7,7 @@ import '../../../../core/domain/fraud_type.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/ui/save_status.dart';
 import '../../../labeling/domain/label_form.dart';
+import '../../../labeling/presentation/label_rule_messages.dart';
 import '../../../transactions/presentation/controllers/transactions_page_controller.dart';
 import '../../domain/alert_detail.dart';
 import '../../domain/resolve_alert_input.dart';
@@ -41,12 +42,13 @@ abstract class ResolveAlertState with _$ResolveAlertState {
   Map<LabelField, String> errors(FraudType suggested) =>
       validateResolution(action: action, form: form, suggested: suggested);
 
+  /// The errors to show now, plus the field the database rejected (HU-08).
   Map<LabelField, String> visibleErrors(FraudType suggested) {
     final all = errors(suggested);
-    return {
+    return withRejectedField({
       for (final MapEntry(:key, :value) in all.entries)
         if (submitted || touched.contains(key)) key: value,
-    };
+    }, failure);
   }
 
   String? transactionsError(int total) =>
@@ -83,6 +85,8 @@ class ResolveAlertController extends Notifier<ResolveAlertState> {
       form: form,
       touched: {...state.touched, field},
       saveState: _unsaved(),
+      // Fixing the field the database rejected drops its message.
+      failure: answersRejection(state.failure, field) ? null : state.failure,
     );
   }
 
