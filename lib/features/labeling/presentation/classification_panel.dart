@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/kit.dart';
 import '../../audit/presentation/label_history_dialog.dart';
 import 'controllers/classification_controller.dart';
+import 'label_rule_messages.dart';
 import 'widgets/classification_summary.dart';
 import 'widgets/label_form_fields.dart';
 import 'widgets/shrink_to_fit.dart';
@@ -153,6 +154,9 @@ String _failureText(Failure failure) => switch (failure) {
   NetworkFailure() => 'No hay conexión.',
   UnauthorizedFailure() => 'Tu sesión terminó.',
   ForbiddenFailure() => 'No tienes permiso para etiquetar esta transacción.',
-  ValidationFailure() => 'La base rechazó la etiqueta: revisa los campos.',
+  // A rule the database rejected names the fix; it also shows under its field.
+  ValidationFailure() =>
+    rejectedRuleMessage(failure) ??
+        'La base rechazó la etiqueta: revisa los campos.',
   _ => 'Ocurrió un error al guardar.',
 };

@@ -5,6 +5,7 @@ import '../../../core/errors/failure.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/kit.dart';
 import '../../labeling/domain/label_form.dart';
+import '../../labeling/presentation/label_rule_messages.dart';
 import '../../labeling/presentation/widgets/label_form_fields.dart';
 import '../domain/alert_detail.dart';
 import '../domain/resolve_alert_input.dart';
@@ -368,9 +369,10 @@ FailureMessage resolveFailureText(Failure failure) {
       title: 'Otro analista ya resolvió esta alerta.',
       message: 'Cierra esta ventana: el detalle ya muestra el resultado.',
     ),
-    ValidationFailure(:final key) when _ruleMessages.containsKey(key) => (
+    // The rules of the label form share their text with N-02 and A-03.
+    ValidationFailure(:final key) when labelRuleMessage(key) != null => (
       title: shared.title,
-      message: _ruleMessages[key]!,
+      message: labelRuleMessage(key)!,
     ),
     _ => (
       title: shared.title,
@@ -378,11 +380,3 @@ FailureMessage resolveFailureText(Failure failure) {
     ),
   };
 }
-
-/// Messages for the rules the database enforces on `resolve_alert`.
-const _ruleMessages = {
-  'final_type_must_differ': 'El tipo debe ser distinto del que sugirió la IA.',
-  'fraud_type_required': 'Elige un tipo de fraude.',
-  'severity_required': 'Elige una severidad.',
-  'justification_required': 'Escribe una justificación.',
-};

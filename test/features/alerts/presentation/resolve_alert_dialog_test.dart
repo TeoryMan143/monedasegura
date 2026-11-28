@@ -240,6 +240,27 @@ void main() {
     expect(find.text('Alerta AL-1042 confirmada'), findsOneWidget);
   });
 
+  testWidgets('a rule the database rejects shows under its field', (
+    tester,
+  ) async {
+    await openDialog(tester);
+    await tapText(tester, 'Muy alta');
+    await tapText(tester, 'Crítica');
+    failToThrow = const Failure.validation(key: 'justification_required');
+
+    await tapText(tester, 'Confirmar fraude');
+
+    // In the banner and under the justification.
+    const message = 'Escribe una justificación: esta etiqueta la necesita.';
+    expect(find.text(message), findsNWidgets(2));
+    expect(find.byType(AppDialog), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Patrón de cuenta robada');
+    await tester.pumpAndSettle();
+
+    expect(find.text(message), findsNothing);
+  });
+
   testWidgets('a conflict keeps the dialog open and offers only «Cerrar»', (
     tester,
   ) async {

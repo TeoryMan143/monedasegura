@@ -7,6 +7,7 @@ import '../../../core/ui/kit.dart';
 import '../domain/transaction_selection.dart';
 import 'bulk_label_confirm_dialog.dart';
 import 'controllers/bulk_label_controller.dart';
+import 'label_rule_messages.dart';
 import 'widgets/label_form_fields.dart';
 
 /// Opens A-03 for the checked transactions of the table of [scope] (HU-05).
@@ -65,11 +66,13 @@ class _BulkLabelDialogState extends ConsumerState<BulkLabelDialog> {
     if (!applied) {
       final failure = ref.read(provider).failure;
       if (failure != null) {
-        final text = failureMessage(failure);
+        // A rule the database rejected names the fix (it also shows under its field).
+        final message =
+            rejectedRuleMessage(failure) ?? failureMessage(failure).message;
         showAppToast(
           context,
           title: 'No se aplicó la clasificación',
-          message: '${text.message} Tus datos siguen en el formulario.',
+          message: '$message Tus datos siguen en el formulario.',
           type: AppToastType.error,
         );
       }

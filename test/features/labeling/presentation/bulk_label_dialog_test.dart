@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
+import 'package:monedasegura/core/errors/failure.dart';
 import 'package:monedasegura/core/local_writes/local_writes_store.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/core/ui/kit.dart';
@@ -15,6 +16,7 @@ import 'package:monedasegura/features/auth/presentation/controllers/session_cont
 import 'package:monedasegura/features/labeling/data/fake_labeling_repository.dart';
 import 'package:monedasegura/features/labeling/data/label_writer.dart';
 import 'package:monedasegura/features/labeling/data/labeling_repository.dart';
+import 'package:monedasegura/features/labeling/domain/label_form.dart';
 import 'package:monedasegura/features/labeling/presentation/bulk_label_confirm_dialog.dart';
 import 'package:monedasegura/features/labeling/presentation/bulk_label_dialog.dart';
 import 'package:monedasegura/features/transactions/data/fake_transactions_repository.dart';
@@ -28,6 +30,21 @@ class _SignedIn extends SessionController {
     email: 'laura.gomez@monedasegura.test',
     fullName: 'Laura Gómez',
   );
+}
+
+/// The prototype, but the database rejects every bulk save with [key] (F-02).
+class _RejectingRepository extends FakeLabelingRepository {
+  _RejectingRepository(super.writer, this.key);
+
+  final String key;
+
+  @override
+  Future<int> labelMany({
+    required Set<int> transactionIds,
+    required LabelForm form,
+    required String analystId,
+    required String analystName,
+  }) async => throw Failure.validation(key: key);
 }
 
 /// A-03 from A-01 (HU-05): the six rows of the prototype list, three of them labeled.
@@ -46,6 +63,7 @@ void main() {
   Future<void> pumpList(
     WidgetTester tester, {
     Set<int> failing = const {},
+    String? rejectedKey,
   }) async {
     store = LocalWritesStore(
       delay: Duration.zero,
@@ -62,7 +80,9 @@ void main() {
             FakeTransactionsRepository(store),
           ),
           labelingRepositoryProvider.overrideWithValue(
-            FakeLabelingRepository(LocalLabelWriter(store)),
+            rejectedKey == null
+                ? FakeLabelingRepository(LocalLabelWriter(store))
+                : _RejectingRepository(LocalLabelWriter(store), rejectedKey),
           ),
           catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
           sessionProvider.overrideWith(_SignedIn.new),
@@ -226,5 +246,28 @@ void main() {
     expect(store.labeledTransactionIds, isEmpty);
     // The selection is still there for the retry.
     expect(find.text('6 seleccionadas'), findsOneWidget);
+  });
+
+  testWidgets('a rule the database rejects shows under its field', (
+    tester,
+  ) async {
+    await pumpList(tester, rejectedKey: 'severity_required');
+    await openDialog(tester);
+    await fillStructuring(tester);
+
+    await tapApply(tester);
+    await tester.tap(inConfirmation(find.text('Aplicar a 6 transacciones')));
+    await tester.pumpAndSettle();
+
+    // Under the severity, and named in the toast.
+    expect(inDialog(find.text('Elige una severidad.')), findsOneWidget);
+    expect(
+      find.text('Elige una severidad. Tus datos siguen en el formulario.'),
+      findsOneWidget,
+    );
+
+    await tapInDialog(tester, find.text('Alta').last);
+
+    expect(inDialog(find.text('Elige una severidad.')), findsNothing);
   });
 }

@@ -11,6 +11,11 @@ const _conflictKeys = {'alert_already_resolved'};
 /// RPC error keys that mean the target row does not exist.
 const _notFoundKeys = {'transaction_not_found', 'alert_not_found'};
 
+// Every other key, such as the label rules of `label_transactions` and `resolve_alert`
+// (fraud_type_required, severity_required, severity_not_allowed, justification_required,
+// final_type_must_differ, invalid_action), becomes Failure.validation(key: …). The
+// screens word each key in Spanish.
+
 /// Maps any error thrown by Supabase or the network to a [Failure].
 ///
 /// The one place where Supabase exceptions are interpreted. Repositories call it in
@@ -34,6 +39,9 @@ Failure _fromPostgrest(PostgrestException e) {
     ),
     'P0001' when _notFoundKeys.contains(e.message) => const Failure.notFound(),
     'P0001' => Failure.validation(key: e.message),
+    // `no_data_found`: the first resolve_alert raised it for a missing alert, and
+    // `select … into strict` raises it for a missing row.
+    'P0002' => const Failure.notFound(),
     // Expired or invalid JWT.
     'PGRST301' || 'PGRST303' => const Failure.unauthorized(),
     // RLS / missing grant.

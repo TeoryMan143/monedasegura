@@ -69,4 +69,71 @@ void main() {
       expect(mapToFailure(StateError('boom')), isA<UnknownFailure>());
     });
   });
+
+  group('mapToFailure · every key of the labeling RPCs (F-02)', () {
+    Failure rpc(String key) =>
+        mapToFailure(PostgrestException(message: key, code: 'P0001'));
+
+    for (final key in [
+      'fraud_type_required',
+      'severity_required',
+      'severity_not_allowed',
+      'justification_required',
+      'final_type_must_differ',
+      'invalid_action',
+    ]) {
+      test('$key is a validation failure with its key', () {
+        expect(rpc(key), Failure.validation(key: key));
+      });
+    }
+
+    for (final key in ['transaction_not_found', 'alert_not_found']) {
+      test('$key is notFound', () {
+        expect(rpc(key), const Failure.notFound());
+      });
+    }
+
+    test('alert_already_resolved is a conflict with its key', () {
+      expect(
+        rpc('alert_already_resolved'),
+        const Failure.conflict(key: 'alert_already_resolved'),
+      );
+    });
+  });
+
+  group('mapToFailure · every Postgres and PostgREST code', () {
+    Failure code(String code) =>
+        mapToFailure(PostgrestException(message: 'detail', code: code));
+
+    test('P0002 (no_data_found) is notFound', () {
+      expect(code('P0002'), const Failure.notFound());
+    });
+
+    test('PGRST116 (single found no row) is notFound', () {
+      expect(code('PGRST116'), const Failure.notFound());
+    });
+
+    test('PGRST301 and PGRST303 (bad JWT) are unauthorized', () {
+      expect(code('PGRST301'), const Failure.unauthorized());
+      expect(code('PGRST303'), const Failure.unauthorized());
+    });
+
+    test('42501 (RLS or grant) is forbidden', () {
+      expect(code('42501'), const Failure.forbidden());
+    });
+
+    test('23505 (unique violation) is a conflict', () {
+      expect(code('23505'), const Failure.conflict(key: 'detail'));
+    });
+
+    test('23514, 23502 and 23503 (CHECK, NOT NULL, FK) are validation', () {
+      for (final c in ['23514', '23502', '23503']) {
+        expect(code(c), const Failure.validation(key: 'detail'));
+      }
+    });
+
+    test('any other code is unknown, keeping the code for the logs', () {
+      expect(code('XX000'), const Failure.unknown(message: '[XX000] detail'));
+    });
+  });
 }
