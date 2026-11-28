@@ -71,3 +71,13 @@ final confusionMatrixProvider = FutureProvider.autoDispose
       retry: _noAutoRetry,
       name: 'confusionMatrixProvider',
     );
+
+/// After saving a label or resolving an alert, every statistic asks the database again
+/// (HU-13). Whole families, because the change counts under more than one filter. The
+/// page stays alive behind the other destinations, so without this it keeps old figures.
+void invalidateStatistics(Ref ref) => ref
+  ..invalidate(fraudKpisProvider)
+  ..invalidate(fraudOverTimeProvider)
+  ..invalidate(fraudGroupedProvider)
+  ..invalidate(aiStatsProvider)
+  ..invalidate(confusionMatrixProvider);
