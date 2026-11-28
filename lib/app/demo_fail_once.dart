@@ -70,6 +70,11 @@ class _FailOnceAlertsRepository with _FailOnce implements AlertsRepository {
   Future<AlertDetail> getById(String id) =>
       failOnce('getById', () => _real.getById(id));
 
+  /// Never fails: the demo is about the screens, and a failed count only hides the
+  /// side menu badge.
+  @override
+  Future<int> countPending() => _real.countPending();
+
   @override
   Future<void> resolve(
     ResolveAlertInput input, {

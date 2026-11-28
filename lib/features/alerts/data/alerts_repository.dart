@@ -75,6 +75,20 @@ class AlertsRepository {
     }
   }
 
+  /// Pending alerts in the shared inbox, for the counter next to «Alertas IA» in the side
+  /// menu (HU-06, HU-16). Counts in the database without reading rows, and leaves out
+  /// the alerts this session resolved, as [list] does.
+  Future<int> countPending() async {
+    try {
+      return await _filterByStatus(
+        _client.from(_table).count(CountOption.exact),
+        AlertStatus.pending,
+      );
+    } catch (error) {
+      throw mapToFailure(error);
+    }
+  }
+
   /// The alert with its reasons and the transactions involved.
   ///
   /// Throws [Failure.notFound] when there is no alert with that [id].
