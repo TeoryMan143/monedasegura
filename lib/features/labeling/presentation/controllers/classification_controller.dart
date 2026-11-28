@@ -9,6 +9,7 @@ import '../../data/labeling_repository.dart';
 import '../../domain/classification_target.dart';
 import '../../domain/label_form.dart';
 import '../../domain/label_validator.dart';
+import '../label_rule_messages.dart';
 
 part 'classification_controller.freezed.dart';
 
@@ -37,8 +38,10 @@ abstract class ClassificationState with _$ClassificationState {
 
   /// The errors to show now: all of them after a save attempt, otherwise only the
   /// ones of fields the analyst touched.
-  Map<LabelField, String> get visibleErrors =>
-      visibleLabelErrors(form, touched: touched, submitted: submitted);
+  Map<LabelField, String> get visibleErrors => withRejectedField(
+    visibleLabelErrors(form, touched: touched, submitted: submitted),
+    failure,
+  );
 
   bool get isSaving => saveState == SaveState.saving;
 }
@@ -78,6 +81,10 @@ class ClassificationController extends AsyncNotifier<ClassificationState> {
         saveState: current.saveState == SaveState.error
             ? SaveState.error
             : SaveState.idle,
+        // Fixing the field the database rejected drops its message (HU-04).
+        failure: answersRejection(current.failure, field)
+            ? null
+            : current.failure,
       ),
     );
   }

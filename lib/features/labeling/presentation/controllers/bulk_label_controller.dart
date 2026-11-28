@@ -9,6 +9,7 @@ import '../../data/labeling_repository.dart';
 import '../../domain/label_form.dart';
 import '../../domain/label_validator.dart';
 import '../../domain/transaction_selection.dart';
+import '../label_rule_messages.dart';
 import 'transaction_selection_controller.dart';
 
 part 'bulk_label_controller.freezed.dart';
@@ -36,9 +37,11 @@ abstract class BulkLabelState with _$BulkLabelState {
   Map<LabelField, String> get errors => validateLabel(form);
 
   /// The errors to show now: all of them after «Aplicar», otherwise only the ones of
-  /// fields the analyst touched.
-  Map<LabelField, String> get visibleErrors =>
-      visibleLabelErrors(form, touched: touched, submitted: submitted);
+  /// fields the analyst touched, plus the field the database rejected.
+  Map<LabelField, String> get visibleErrors => withRejectedField(
+    visibleLabelErrors(form, touched: touched, submitted: submitted),
+    failure,
+  );
 
   bool get isSaving => saveState == SaveState.saving;
 }
@@ -72,6 +75,10 @@ class BulkLabelController extends Notifier<BulkLabelState> {
       saveState: current.saveState == SaveState.error
           ? SaveState.error
           : SaveState.idle,
+      // Fixing the field the database rejected drops its message.
+      failure: answersRejection(current.failure, field)
+          ? null
+          : current.failure,
     );
   }
 
