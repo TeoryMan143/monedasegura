@@ -20,7 +20,8 @@ class MissingConfigScreen extends StatelessWidget {
           child: AppPanel(
             title: 'Falta configurar la conexión',
             subtitle:
-                'Faltan estas variables de entorno: ${missing.join(', ')}.',
+                'Faltan estas variables de entorno, o todavía tienen el texto de '
+                'ejemplo (<ref>, <clave…>): ${missing.join(', ')}.',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -34,9 +35,12 @@ class MissingConfigScreen extends StatelessWidget {
                 const SizedBox(height: AppSpace.lg),
                 Text('PowerShell', style: AppText.bodySSemiBold),
                 const SizedBox(height: AppSpace.xs),
+                // The URL comes from env.json, so nobody has to replace <ref> by hand.
                 const _Code(
-                  "\$env:${SimulatorConfig.urlVariable} = 'https://<ref>.supabase.co'\n"
-                  "\$env:${SimulatorConfig.keyVariable} = '<clave de servicio>'\n"
+                  '\$env:${SimulatorConfig.urlVariable} = '
+                  '(Get-Content ..\\..\\env.json | ConvertFrom-Json).SUPABASE_URL\n'
+                  "\$env:${SimulatorConfig.keyVariable} = 'sb_secret_…'  "
+                  '# la clave real del dashboard\n'
                   'flutter run -d windows',
                 ),
                 const SizedBox(height: AppSpace.lg),

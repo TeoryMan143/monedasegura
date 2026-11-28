@@ -23,9 +23,13 @@ class SimulatorConfig {
   ) {
     final url = environment[urlVariable]?.trim() ?? '';
     final key = environment[keyVariable]?.trim() ?? '';
+    // The guide's examples (`https://<ref>.supabase.co`, `<clave …>`) count as missing.
+    bool placeholder(String value) =>
+        value.contains('<') || value.contains('>');
     final missing = [
-      if (Uri.tryParse(url)?.hasAuthority != true) urlVariable,
-      if (key.isEmpty) keyVariable,
+      if (placeholder(url) || Uri.tryParse(url)?.hasAuthority != true)
+        urlVariable,
+      if (key.isEmpty || placeholder(key)) keyVariable,
     ];
     if (missing.isNotEmpty) return (config: null, missing: missing);
     return (

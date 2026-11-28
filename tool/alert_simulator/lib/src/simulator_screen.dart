@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
@@ -203,6 +204,15 @@ class _FailureBanner extends StatelessWidget {
           ? message
           : '$message (${failure.detail})',
       onClose: onClose,
+      // The banner text cannot be selected: this puts the details in the clipboard.
+      action: AppButton(
+        label: 'Copiar detalle',
+        variant: AppButtonVariant.secondary,
+        size: AppButtonSize.s,
+        onPressed: () => Clipboard.setData(
+          ClipboardData(text: '${failure.kind.name}: ${failure.detail}'),
+        ),
+      ),
     );
   }
 }

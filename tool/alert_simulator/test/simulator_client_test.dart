@@ -138,6 +138,16 @@ void main() {
       expect(missing, ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
     });
 
+    test('the placeholders of the guide count as missing', () {
+      final (:config, :missing) = SimulatorConfig.fromEnvironment({
+        'SUPABASE_URL': 'https://<ref>.supabase.co',
+        'SUPABASE_SERVICE_ROLE_KEY': '<clave secret o service_role>',
+      });
+
+      expect(config, isNull);
+      expect(missing, ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
+    });
+
     test('tells the app keys apart from the service key', () {
       SimulatorConfig withKey(String key) =>
           SimulatorConfig(url: url, serviceKey: key);

@@ -115,6 +115,22 @@ void main() {
     expect(find.text('Detener automático'), findsNothing);
   });
 
+  testWidgets(
+    'a reply it cannot read shows on screen, not only in the console',
+    (tester) async {
+      await pumpSimulator(
+        tester,
+        respond: () => http.Response(jsonEncode({'unexpected': true}), 200),
+      );
+
+      await tester.tap(find.text('Generar 1 alerta'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('La base rechazó la alerta'), findsOneWidget);
+      expect(find.textContaining('Respuesta inesperada'), findsOneWidget);
+    },
+  );
+
   testWidgets('the automatic mode raises one per interval until stopped', (
     tester,
   ) async {

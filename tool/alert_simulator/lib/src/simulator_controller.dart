@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
@@ -99,9 +100,17 @@ class SimulatorController extends Notifier<SimulatorState> {
           alerts: [alert, ...state.alerts].take(maxShown).toList(),
         );
       }
-    } on SimulatorFailure catch (failure) {
+    } on Object catch (error) {
+      // Any error, not only the expected ones, shows in the banner and stops the auto mode.
       if (!ref.mounted) return;
       _timer?.cancel();
+      final failure = error is SimulatorFailure
+          ? error
+          : SimulatorFailure(SimulatorFailureKind.unknown, detail: '$error');
+      // Also in the console of `flutter run`, to copy it from there.
+      debugPrint(
+        'simulate_ai_alert failed · ${failure.kind.name}: ${failure.detail}',
+      );
       state = state.copyWith(failure: () => failure, nextAt: () => null);
     } finally {
       if (ref.mounted) state = state.copyWith(busy: false);

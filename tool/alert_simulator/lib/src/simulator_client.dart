@@ -101,8 +101,16 @@ class SimulatorClient {
     if (response.statusCode != 200) {
       throw SimulatorFailure.fromResponse(response.statusCode, response.body);
     }
-    return SimulatedAlert.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
-    );
+    // A reply the tool cannot read must say so on screen, not only in the console.
+    try {
+      return SimulatedAlert.fromJson(
+        jsonDecode(response.body) as Map<String, dynamic>,
+      );
+    } on Object catch (error) {
+      throw SimulatorFailure(
+        SimulatorFailureKind.unknown,
+        detail: 'Respuesta inesperada ($error): ${response.body}',
+      );
+    }
   }
 }

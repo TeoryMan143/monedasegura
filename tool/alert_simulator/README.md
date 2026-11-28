@@ -27,11 +27,16 @@ the app. That key skips every RLS policy, so:
 
    ```powershell
    cd tool/alert_simulator
-   $env:SUPABASE_URL = 'https://<ref>.supabase.co'
-   $env:SUPABASE_SERVICE_ROLE_KEY = '<service key>'
+   # The same project as the app: the URL comes from env.json.
+   $env:SUPABASE_URL = (Get-Content ..\..\env.json | ConvertFrom-Json).SUPABASE_URL
+   # The real service key, copied from the dashboard (sb_secret_… or eyJ…).
+   $env:SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_...'
    flutter pub get
    flutter run -d windows
    ```
+
+   Replace the example values: an address with `<ref>` or a key with `<…>` opens the
+   configuration screen instead of the simulator.
 
    ```bash
    cd tool/alert_simulator
