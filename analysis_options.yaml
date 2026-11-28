@@ -9,6 +9,8 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    # A separate package with its own analysis (run `flutter analyze` inside it).
+    - tool/alert_simulator/**
     - "**/*.g.dart"
     - "**/*.freezed.dart"
   errors:
