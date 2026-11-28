@@ -92,10 +92,12 @@ begin
        and p.destination_account_id = v_tx.destination_account_id
        and p.occurred_at < v_tx.occurred_at);
   if v_new_benef then
-    select coalesce(a.holder_name, 'una cuenta de otro banco'), b.name
+    -- Accounts of other banks carry the holder's name; the bank's own, their customer's.
+    select coalesce(a.holder_name, c.first_names || ' ' || c.last_names, 'otra cuenta'), b.name
       into v_benef, v_benef_bank
       from public.accounts a
       join public.banks b on b.id = a.bank_id
+      left join public.customers c on c.id = a.customer_id
      where a.id = v_tx.destination_account_id;
   end if;
 
@@ -115,14 +117,14 @@ begin
   end if;
 
   -- The reasons, strongest first.
-  if v_ratio >= 2 then v_codes := v_codes || 'AMOUNT_RATIO'; end if;
-  if v_new_device then v_codes := v_codes || 'NEW_DEVICE'; end if;
-  if v_new_benef then v_codes := v_codes || 'NEW_BENEFICIARY'; end if;
-  if v_night then v_codes := v_codes || 'NIGHT'; end if;
-  if v_pct_income >= 40 then v_codes := v_codes || 'INCOME_SHARE'; end if;
+  if v_ratio >= 2 then v_codes := array_append(v_codes, 'AMOUNT_RATIO'); end if;
+  if v_new_device then v_codes := array_append(v_codes, 'NEW_DEVICE'); end if;
+  if v_new_benef then v_codes := array_append(v_codes, 'NEW_BENEFICIARY'); end if;
+  if v_night then v_codes := array_append(v_codes, 'NIGHT'); end if;
+  if v_pct_income >= 40 then v_codes := array_append(v_codes, 'INCOME_SHARE'); end if;
   -- Every alert has at least two reasons, like the seeded ones.
-  if cardinality(v_codes) < 2 then v_codes := v_codes || 'ATYPICAL'; end if;
-  if cardinality(v_codes) < 2 then v_codes := v_codes || 'AMOUNT_RATIO'; end if;
+  if cardinality(v_codes) < 2 then v_codes := array_append(v_codes, 'ATYPICAL'); end if;
+  if cardinality(v_codes) < 2 then v_codes := array_append(v_codes, 'AMOUNT_RATIO'); end if;
 
   v_values := jsonb_build_object(
     'cur', v_tx.currency_code,
