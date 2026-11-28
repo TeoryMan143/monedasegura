@@ -7,6 +7,7 @@ part of 'audit_entry.dart';
 // **************************************************************************
 
 _AuditEntry _$AuditEntryFromJson(Map<String, dynamic> json) => _AuditEntry(
+  id: (json['id'] as num?)?.toInt(),
   action: AuditAction.fromDb(json['action'] as String),
   analystId: json['analyst_id'] as String,
   analystName: _readAnalystName(json, 'analyst_name') as String,
@@ -17,6 +18,7 @@ _AuditEntry _$AuditEntryFromJson(Map<String, dynamic> json) => _AuditEntry(
 
 Map<String, dynamic> _$AuditEntryToJson(_AuditEntry instance) =>
     <String, dynamic>{
+      'id': instance.id,
       'action': _$AuditActionEnumMap[instance.action]!,
       'analyst_id': instance.analystId,
       'analyst_name': instance.analystName,

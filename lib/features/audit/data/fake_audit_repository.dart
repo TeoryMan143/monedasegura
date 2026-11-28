@@ -1,5 +1,6 @@
 import '../../../core/domain/audit_action.dart';
 import '../../../core/domain/catalog_models.dart';
+import '../../../core/local_writes/local_writes_models.dart' as local;
 import '../../../core/local_writes/local_writes_store.dart';
 import '../domain/audit_entry.dart';
 import '../domain/label_history.dart';
@@ -28,10 +29,11 @@ class FakeAuditRepository implements AuditRepository {
   Future<LabelHistory> fetchLabelHistory(int transactionId) async {
     final isHistory = transactionId == historyTransactionId;
     return LabelHistory(
-      entries: mergeAuditHistory(
-        isHistory ? _history() : const [],
-        sessionHistory(_localWrites, transactionId, const {}),
-      ),
+      entries: newestFirst([
+        if (isHistory) ..._history(),
+        for (final entry in _localWrites.auditFor(transactionId))
+          fromSessionEntry(entry),
+      ]),
       alerts: [
         if (isHistory)
           HistoryAlert(
@@ -88,3 +90,14 @@ class FakeAuditRepository implements AuditRepository {
     ];
   }
 }
+
+/// A change of the [LocalWritesStore] in the shape of the database ones.
+AuditEntry fromSessionEntry(local.AuditEntry entry) => AuditEntry(
+  action: entry.action,
+  analystId: entry.analystId,
+  analystName: entry.analystName,
+  createdAt: entry.createdAt,
+  oldValue: entry.oldValue,
+  newValue: entry.newValue,
+  fromSession: true,
+);
