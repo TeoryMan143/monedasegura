@@ -8,16 +8,21 @@ part 'audit_entry.g.dart';
 /// One change to the label of a transaction or to one of its alerts, as `audit_log`
 /// holds it (HU-15). Read only: the app never edits or deletes it.
 ///
-/// [oldValue] and [newValue] hold database values:
-/// - A label: `verdict`, `confidence`, `severity`, `justification` and, for the changes
-///   of the session, `fraud_types` (a list of codes).
-/// - An alert: `code`, `status` and `final_type` (a fraud type code).
+/// [oldValue] and [newValue] hold the whole row the triggers saved (`to_jsonb(old)` and
+/// `to_jsonb(new)`):
+/// - A label: `verdict`, `confidence` (a number), `severity` and `justification`. Its
+///   fraud types live in `label_fraud_types`, so only the changes of the session without
+///   a backend carry `fraud_types` (a list of codes).
+/// - An alert: `code`, `status` and `final_type_id`, which the repository turns into
+///   `final_type` (a fraud type code).
 ///
 /// `auditChanges` turns them into the «antes → después» of each field.
 @Freezed(toJson: false)
 abstract class AuditEntry with _$AuditEntry {
   @JsonSerializable(fieldRename: FieldRename.snake)
   const factory AuditEntry({
+    /// The `audit_log` id, which orders the changes saved at the same moment.
+    int? id,
     @JsonKey(fromJson: AuditAction.fromDb) required AuditAction action,
     required String analystId,
 
@@ -52,10 +57,10 @@ abstract class AuditEntry with _$AuditEntry {
 Object? _readAnalystName(Map<dynamic, dynamic> json, String key) =>
     (json['analyst'] as Map<String, dynamic>?)?['full_name'] ?? '';
 
-/// The changes of the [database] and of the [session] in one list, newest first.
-List<AuditEntry> mergeAuditHistory(
-  Iterable<AuditEntry> database,
-  Iterable<AuditEntry> session,
-) =>
-    [...database, ...session]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+/// [entries] newest first. Resolving an alert writes its entry and the ones of its labels
+/// in one transaction, all with the same date: then the higher `audit_log` id is newer.
+List<AuditEntry> newestFirst(Iterable<AuditEntry> entries) =>
+    [...entries]..sort((a, b) {
+      final byDate = b.createdAt.compareTo(a.createdAt);
+      return byDate != 0 ? byDate : (b.id ?? 0).compareTo(a.id ?? 0);
+    });

@@ -1,11 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monedasegura/core/domain/audit_action.dart';
-import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
-import 'package:monedasegura/core/domain/verdict.dart';
-import 'package:monedasegura/core/local_writes/local_writes_models.dart'
-    as local;
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
 import 'package:monedasegura/features/audit/data/audit_repository.dart';
 import 'package:monedasegura/features/audit/domain/audit_change.dart';
 import 'package:monedasegura/features/audit/domain/audit_entry.dart';
@@ -124,56 +119,27 @@ void main() {
     ]);
   });
 
-  test('the session changes join the database ones, newest first', () async {
-    var now = DateTime(2026, 11, 7, 9);
-    final store = LocalWritesStore(delay: Duration.zero, clock: () => now);
-    await store.saveLabel(
-      transactionId: 777,
-      values: const local.LabelValues(
-        verdict: Verdict.fraud,
-        confidence: ConfidenceLevel.high,
-        fraudTypes: [FraudType.phishing],
-      ),
-      analystId: 'a1',
-      analystName: 'Laura Gómez',
-    );
-    now = DateTime(2026, 11, 7, 10);
-    await store.saveLabel(
-      transactionId: 777,
-      values: const local.LabelValues(
-        verdict: Verdict.fraud,
-        confidence: ConfidenceLevel.high,
-        fraudTypes: [FraudType.phishing, FraudType.simSwap],
-      ),
-      analystId: 'a1',
-      analystName: 'Laura Gómez',
-    );
-    final database = AuditEntry(
-      action: AuditAction.createLabel,
-      analystId: 'a7',
-      analystName: 'Mateo Rojas',
-      createdAt: DateTime.utc(2026, 5, 14),
-      newValue: label(verdict: 'not_fraud', confidence: 2),
-    );
+  test(
+    'newest first; at the same moment the higher audit_log id goes first',
+    () {
+      AuditEntry entry(int id, DateTime at, AuditAction action) => AuditEntry(
+        id: id,
+        action: action,
+        analystId: 'a3',
+        analystName: 'Andrés Martínez',
+        createdAt: at,
+      );
+      final resolved = DateTime.utc(2026, 11, 7, 8, 40, 8);
+      final alert = entry(15559, resolved, AuditAction.confirmAlert);
+      final label = entry(15560, resolved, AuditAction.createLabel);
+      final older = entry(
+        900,
+        DateTime.utc(2026, 5, 14),
+        AuditAction.createLabel,
+      );
 
-    final history = mergeAuditHistory([
-      database,
-    ], sessionHistory(store, 777, const {}));
-
-    // The store does not know the label of the database, so its first save is a creation.
-    expect(history.map((entry) => entry.action), [
-      AuditAction.updateLabel,
-      AuditAction.createLabel,
-      AuditAction.createLabel,
-    ]);
-    expect(history.first.fromSession, isTrue);
-    expect(history.last, database);
-    expect(auditChanges(history.first), [
-      (
-        field: 'Tipos de fraude',
-        before: FraudType.phishing.label,
-        after: '${FraudType.phishing.label}, ${FraudType.simSwap.label}',
-      ),
-    ]);
-  });
+      // resolve_alert writes the alert first and then its labels, in one transaction.
+      expect(newestFirst([older, alert, label]), [label, alert, older]);
+    },
+  );
 }

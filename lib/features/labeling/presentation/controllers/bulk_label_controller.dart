@@ -4,12 +4,12 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/ui/save_status.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
-import '../../../transactions/presentation/controllers/transactions_page_controller.dart';
 import '../../data/labeling_repository.dart';
 import '../../domain/label_form.dart';
 import '../../domain/label_validator.dart';
 import '../../domain/transaction_selection.dart';
 import '../label_rule_messages.dart';
+import 'label_reads.dart';
 import 'transaction_selection_controller.dart';
 
 part 'bulk_label_controller.freezed.dart';
@@ -114,10 +114,8 @@ class BulkLabelController extends Notifier<BulkLabelState> {
       if (!ref.mounted) return true;
       state = state.copyWith(saveState: SaveState.saved);
       ref.read(selectedTransactionsProvider(scope).notifier).clear();
-      // A-01 shows the new labels when the analyst goes back to it, as after N-02.
-      ref
-        ..invalidate(transactionsPageProvider)
-        ..invalidate(transactionsUnlabeledCountProvider);
+      // As after N-02: the tables, the customer view and the progress show them.
+      invalidateLabelReads(ref);
       return true;
     } on Failure catch (failure) {
       if (!ref.mounted) return false;
