@@ -9,9 +9,14 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
 import 'package:monedasegura/core/domain/catalog_models.dart';
+import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/page_result.dart';
+import 'package:monedasegura/core/domain/verdict.dart';
 import 'package:monedasegura/core/errors/failure.dart';
+import 'package:monedasegura/core/local_writes/local_writes_models.dart';
 import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
+import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/core/ui/kit.dart';
 import 'package:monedasegura/features/labeling/presentation/bulk_label_dialog.dart';
@@ -22,6 +27,8 @@ import 'package:monedasegura/features/transactions/domain/transaction_row.dart';
 import 'package:monedasegura/features/transactions/domain/transactions_query.dart';
 import 'package:monedasegura/features/transactions/presentation/transactions_screen.dart';
 import 'package:monedasegura/features/transactions/presentation/widgets/transactions_search_field.dart';
+
+import '../../../helpers/fake_realtime.dart';
 
 /// Never answers: the screen stays in its loading state (E-01).
 class _PendingRepository extends FakeTransactionsRepository {
@@ -46,6 +53,9 @@ class _FailingRepository extends FakeTransactionsRepository {
 }
 
 void main() {
+  /// The realtime service of the screen, to push changes as another analyst.
+  late FakeRealtimeService realtime;
+
   setUpAll(() async {
     await initializeDateFormatting('es');
     // The real font, so widths in the test match the app (the default test font is
@@ -71,6 +81,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          realtimeServiceProvider.overrideWithValue(
+            (realtime = fakeRealtime()),
+          ),
           transactionsRepositoryProvider.overrideWithValue(
             repository ?? FakeTransactionsRepository(LocalWritesStore()),
           ),
@@ -163,6 +176,51 @@ void main() {
     await tester.pump();
     expect(find.text('Quitar selección'), findsNothing);
   });
+
+  testWidgets(
+    'another analyst labels: A-01 updates and keeps search and selection',
+    (tester) async {
+      // The store stands for the database both analysts share.
+      final store = LocalWritesStore(delay: Duration.zero);
+      await pumpScreen(tester, repository: FakeTransactionsRepository(store));
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(TransactionsSearchField),
+          matching: find.byType(EditableText),
+        ),
+        'rojas',
+      );
+      await tester.pump(TransactionsSearchField.debounce);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Seleccionar fila').first);
+      await tester.pump();
+      expect(find.text('1 transacción · 1 sin etiquetar'), findsOneWidget);
+      expect(find.text('Sin etiquetar'), findsOneWidget);
+
+      // Another analyst labels TX-48219 and Realtime announces it.
+      // The store waits a timer: in real time, not the test's fake clock.
+      await tester.runAsync(
+        () => store.saveLabel(
+          transactionId: 48219,
+          values: const LabelValues(
+            verdict: Verdict.notFraud,
+            confidence: ConfidenceLevel.high,
+          ),
+          analystId: 'b',
+          analystName: 'Mateo Rojas',
+        ),
+      );
+      realtime.simulateLabelChange(48219);
+      await tester.pumpAndSettle();
+
+      expect(find.text('No fraude'), findsOneWidget);
+      expect(find.text('1 transacción · 0 sin etiquetar'), findsOneWidget);
+      // Same search, same selection, which now knows the row is labeled.
+      expect(find.text('rojas'), findsOneWidget);
+      expect(find.text('1 seleccionada'), findsOneWidget);
+      expect(find.text('· 1 ya tiene etiqueta'), findsOneWidget);
+    },
+  );
 
   testWidgets('a new search clears the selection', (tester) async {
     await pumpScreen(tester);

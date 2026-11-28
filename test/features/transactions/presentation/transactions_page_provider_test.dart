@@ -5,10 +5,13 @@ import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
 import 'package:monedasegura/core/domain/country.dart';
 import 'package:monedasegura/core/domain/label_status.dart';
 import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/features/transactions/data/fake_transactions_repository.dart';
 import 'package:monedasegura/features/transactions/data/transactions_repository.dart';
 import 'package:monedasegura/features/transactions/domain/transactions_query.dart';
 import 'package:monedasegura/features/transactions/presentation/controllers/transactions_page_controller.dart';
+
+import '../../../helpers/fake_realtime.dart';
 
 void main() {
   late ProviderContainer container;
@@ -16,6 +19,7 @@ void main() {
   setUp(() {
     container = ProviderContainer(
       overrides: [
+        realtimeServiceProvider.overrideWithValue(fakeRealtime()),
         transactionsRepositoryProvider.overrideWithValue(
           FakeTransactionsRepository(LocalWritesStore()),
         ),
