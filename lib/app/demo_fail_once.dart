@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import '../core/config/env.dart';
-import '../core/domain/catalog_models.dart';
 import '../core/domain/page_result.dart';
 import '../core/errors/failure.dart';
 import '../core/local_writes/local_writes_provider.dart';
@@ -76,17 +75,7 @@ class _FailOnceAlertsRepository with _FailOnce implements AlertsRepository {
   Future<int> countPending() => _real.countPending();
 
   @override
-  Future<void> resolve(
-    ResolveAlertInput input, {
-    required List<CatalogFraudType> fraudTypes,
-    required String analystId,
-    required String analystName,
-  }) => _real.resolve(
-    input,
-    fraudTypes: fraudTypes,
-    analystId: analystId,
-    analystName: analystName,
-  );
+  Future<void> resolve(ResolveAlertInput input) => _real.resolve(input);
 }
 
 class _FailOnceStatisticsRepository

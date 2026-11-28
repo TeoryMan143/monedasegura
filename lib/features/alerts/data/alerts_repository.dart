@@ -1,14 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/domain/alert_status.dart';
-import '../../../core/domain/catalog_models.dart';
-import '../../../core/domain/confidence_level.dart';
-import '../../../core/domain/fraud_type.dart';
 import '../../../core/domain/page_result.dart';
-import '../../../core/domain/verdict.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/errors/failure_mapper.dart';
-import '../../../core/local_writes/local_writes_models.dart';
 import '../../../core/local_writes/local_writes_store.dart';
 import '../domain/ai_alert.dart';
 import '../domain/alert_detail.dart';
@@ -18,8 +13,8 @@ import '../domain/resolve_alert_input.dart';
 /// Reads the alerts of the inbox and the detail from `ai_alerts` (HU-06, HU-07).
 ///
 /// There is no alerts view, so the related rows come embedded by PostgREST. Filters, order
-/// and pagination run in the database. Resolving an alert is not written there yet: the
-/// [LocalWritesStore] keeps it, and every read merges that over what the database says.
+/// and pagination run in the database, and resolving goes through the `resolve_alert` RPC.
+/// Reads still merge what the [LocalWritesStore] holds over what the database says.
 class AlertsRepository {
   AlertsRepository(this._client, this._localWrites);
 
@@ -118,120 +113,31 @@ class AlertsRepository {
     }
   }
 
-  /// Resolves an alert (HU-08). Prototype: nothing is written to the database, the
-  /// [LocalWritesStore] keeps it until the `resolve_alert` RPC is connected.
+  /// Resolves an alert (HU-08) with the `resolve_alert` RPC, which locks the alert, so
+  /// the first analyst wins, changes its status and labels the transactions that were not
+  /// excluded. The database takes the analyst from the session.
   ///
-  /// It fails like the RPC would:
-  /// - [Failure.conflict] `alert_already_resolved`, if the database or this session
-  ///   already resolved it. The first analyst wins.
+  /// Fails with:
+  /// - [Failure.conflict] `alert_already_resolved`, if someone resolved it first.
   /// - [Failure.notFound], if there is no such alert.
   /// - [Failure.validation] with the key of the rule the input breaks.
-  ///
-  /// [fraudTypes] (the `fraud_types` catalog) turns `finalTypeId` into a type.
-  Future<void> resolve(
-    ResolveAlertInput input, {
-    required List<CatalogFraudType> fraudTypes,
-    required String analystId,
-    required String analystName,
-  }) async {
+  Future<void> resolve(ResolveAlertInput input) async {
     try {
-      if (_localWrites.alertStatusFor(input.alertId) != null) {
-        throw const Failure.conflict(key: 'alert_already_resolved');
-      }
-      final row = await _client
-          .from(_table)
-          .select(
-            'status, suggested_type:fraud_types!suggested_type_id(code), '
-            'ai_alert_transactions(transaction_id)',
-          )
-          .eq('id', input.alertId)
-          .maybeSingle();
-      if (row == null) throw const Failure.notFound();
-      if (AlertStatus.fromDb(row['status'] as String).isResolved) {
-        throw const Failure.conflict(key: 'alert_already_resolved');
-      }
-
-      final suggested = FraudType.fromDb(
-        (row['suggested_type'] as Map<String, dynamic>)['code'] as String,
-      );
-      final finalType = _finalType(input, suggested, fraudTypes);
-      final transactionIds = [
-        for (final transaction in row['ai_alert_transactions'] as List<dynamic>)
-          (transaction as Map<String, dynamic>)['transaction_id'] as int,
-      ]..removeWhere(input.excludedTransactionIds.contains);
-
-      await _localWrites.resolveAlert(
-        alertId: input.alertId,
-        status: input.action.status,
-        transactionIds: transactionIds,
-        values: _labelValues(input, finalType),
-        analystId: analystId,
-        analystName: analystName,
+      await _client.rpc<dynamic>(
+        'resolve_alert',
+        params: {
+          'p_alert_id': input.alertId,
+          'p_action': input.action.status.dbValue,
+          'p_confidence': input.confidence?.dbValue,
+          'p_final_type_id': input.finalTypeId,
+          'p_severity': input.severity?.dbValue,
+          'p_justification': input.justification,
+          'p_excluded_transaction_ids': input.excludedTransactionIds,
+        },
       );
     } catch (error) {
       throw mapToFailure(error);
     }
-  }
-
-  /// The type the alert ends in, or null if it is rejected. Applies the rules of
-  /// `resolve_alert`: confirming keeps the suggested type, reclassifying needs another.
-  FraudType? _finalType(
-    ResolveAlertInput input,
-    FraudType suggested,
-    List<CatalogFraudType> fraudTypes,
-  ) {
-    switch (input.action) {
-      case ResolveAlertAction.reject:
-        if (input.severity != null) {
-          throw const Failure.validation(key: 'severity_not_allowed');
-        }
-        return null;
-      case ResolveAlertAction.confirm:
-        _requireFraudFields(input);
-        return suggested;
-      case ResolveAlertAction.reclassify:
-        final id = input.finalTypeId;
-        final code = fraudTypes
-            .where((type) => type.id == id)
-            .firstOrNull
-            ?.code;
-        if (code == null) {
-          throw const Failure.validation(key: 'fraud_type_required');
-        }
-        final type = FraudType.fromDb(code);
-        if (type == suggested) {
-          throw const Failure.validation(key: 'final_type_must_differ');
-        }
-        _requireFraudFields(input);
-        return type;
-    }
-  }
-
-  /// A confirmed or reclassified alert labels its transactions as fraud.
-  void _requireFraudFields(ResolveAlertInput input) {
-    if (input.severity == null) {
-      throw const Failure.validation(key: 'severity_required');
-    }
-  }
-
-  /// The label every involved transaction gets, as `resolve_alert` would write it.
-  LabelValues _labelValues(ResolveAlertInput input, FraudType? finalType) {
-    // The RPC requires a confidence; until the dialog sends one, «Alta».
-    final confidence = input.confidence ?? ConfidenceLevel.high;
-    final justification = input.justification?.trim();
-    if (confidence.requiresJustification &&
-        (justification == null || justification.isEmpty)) {
-      throw const Failure.validation(key: 'justification_required');
-    }
-    return LabelValues(
-      verdict: finalType == null ? Verdict.notFraud : Verdict.fraud,
-      confidence: confidence,
-      severity: finalType == null ? null : input.severity,
-      justification: justification == null || justification.isEmpty
-          ? null
-          : justification,
-      fraudTypes: [?finalType],
-    );
   }
 
   /// The alerts resolved in this session are still pending in the database.
