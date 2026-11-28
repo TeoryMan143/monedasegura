@@ -3,7 +3,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/catalogs/catalog_providers.dart';
 import '../../../core/config/env.dart';
-import '../../../core/demo/demo_cases.dart';
 import '../../../core/domain/catalog_models.dart';
 import '../../../core/domain/confidence_level.dart';
 import '../../../core/domain/fraud_type.dart';
@@ -104,7 +103,8 @@ class LocalLabelWriter implements LabelWriter {
 /// `label_fraud_types` and, by trigger, `audit_log` and `is_labeled`. Then it reads the
 /// label back for the analyst's name and the date.
 ///
-/// Off until [useDatabase] is true. It has not been tried against the database yet.
+/// Every error comes from the database: the failing demo case (E-03) is only simulated
+/// by [LocalLabelWriter].
 class SupabaseLabelWriter implements LabelWriter {
   SupabaseLabelWriter(this._client, {required this.fraudTypes});
 
@@ -120,10 +120,6 @@ class SupabaseLabelWriter implements LabelWriter {
     required String analystId,
     required String analystName,
   }) async {
-    // E-03 stays reproducible with the demo case.
-    if (transactionId == DemoCases.failingTransactionId) {
-      throw Failure.unknown(message: 'Simulated save error: $transactionId');
-    }
     try {
       await _labelTransactions({transactionId}, form);
       final row = await _client
@@ -144,10 +140,6 @@ class SupabaseLabelWriter implements LabelWriter {
     required String analystId,
     required String analystName,
   }) async {
-    // As the store does: the failing demo case rejects the whole bulk save.
-    if (transactionIds.contains(DemoCases.failingTransactionId)) {
-      throw const Failure.unknown(message: 'Simulated bulk save error');
-    }
     try {
       return await _labelTransactions(transactionIds, form);
     } catch (error) {
@@ -173,7 +165,11 @@ class SupabaseLabelWriter implements LabelWriter {
         'p_verdict': verdict.dbValue,
         'p_confidence': confidence.dbValue,
         'p_fraud_type_ids': [
-          for (final type in _fraudTypes(form)) ids[type.dbValue],
+          for (final type in _fraudTypes(form))
+            ids[type.dbValue] ??
+                (throw Failure.unknown(
+                  message: 'Fraud type not in the catalog: ${type.dbValue}',
+                )),
         ],
         'p_severity': _severity(form)?.dbValue,
         'p_justification': _justification(form),
@@ -182,21 +178,18 @@ class SupabaseLabelWriter implements LabelWriter {
   }
 }
 
-/// Where the app saves labels: in memory for the prototype.
-///
-/// To write to Supabase, set [useDatabase] to true. Nothing else changes.
+/// Where the app saves labels: in Supabase ([SupabaseLabelWriter]), so they are still
+/// there after a restart. In memory ([LocalLabelWriter]) without a backend
+/// (`USE_FAKE_DATA`) or to compare with the prototype (`USE_LOCAL_WRITES`).
 final labelWriterProvider = Provider<LabelWriter>(
-  (ref) => useDatabase && !Env.useFakeData
-      ? SupabaseLabelWriter(
+  (ref) => Env.useFakeData || Env.useLocalWrites
+      ? LocalLabelWriter(ref.watch(localWritesStoreProvider))
+      : SupabaseLabelWriter(
           ref.watch(supabaseClientProvider),
           fraudTypes: () => ref.read(fraudTypesProvider.future),
-        )
-      : LocalLabelWriter(ref.watch(localWritesStoreProvider)),
+        ),
   name: 'labelWriterProvider',
 );
-
-/// False while the prototype keeps labels in memory ([LocalLabelWriter]).
-const useDatabase = false;
 
 ({Verdict verdict, ConfidenceLevel confidence}) _required(LabelForm form) {
   final verdict = form.verdict;
