@@ -9,7 +9,14 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
+import 'package:monedasegura/core/domain/confidence_level.dart';
+import 'package:monedasegura/core/domain/fraud_type.dart';
+import 'package:monedasegura/core/domain/severity.dart';
+import 'package:monedasegura/core/domain/verdict.dart';
+import 'package:monedasegura/core/local_writes/local_writes_models.dart';
 import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
+import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/core/ui/kit.dart';
 import 'package:monedasegura/features/auth/domain/analyst.dart';
@@ -21,6 +28,8 @@ import 'package:monedasegura/features/labeling/data/fake_labeling_repository.dar
 import 'package:monedasegura/features/labeling/data/label_writer.dart';
 import 'package:monedasegura/features/labeling/data/labeling_repository.dart';
 import 'package:monedasegura/features/labeling/presentation/bulk_label_dialog.dart';
+
+import '../../../helpers/fake_realtime.dart';
 
 /// Width of the side menu of the test shell.
 const _menuWidth = 200.0;
@@ -35,6 +44,9 @@ class _SignedIn extends SessionController {
 }
 
 void main() {
+  /// The realtime service of the screen, to push changes as another analyst.
+  late FakeRealtimeService realtime;
+
   setUpAll(() async {
     await initializeDateFormatting('es');
     // The real font, so widths in the test match the app.
@@ -48,6 +60,9 @@ void main() {
   late int backs;
   late List<CustomerReportTab> reports;
   late GoRouter router;
+
+  /// The database both analysts share, in the prototype.
+  late LocalWritesStore store;
 
   /// A-02 behind a real router, which keeps the open transaction in `?tx=` as the app's
   /// does. The customer view and the panel share one store, as in the prototype.
@@ -65,7 +80,7 @@ void main() {
       ..physicalSize = const Size(1280, 720)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final store = LocalWritesStore(delay: Duration.zero);
+    store = LocalWritesStore(delay: Duration.zero);
     final query = [
       if (transactionId != null) 'tx=$transactionId',
       if (at != null) 'at=$at',
@@ -122,6 +137,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          realtimeServiceProvider.overrideWithValue(
+            (realtime = fakeRealtime()),
+          ),
           customerRepositoryProvider.overrideWithValue(
             FakeCustomerRepository(store),
           ),
@@ -446,6 +464,39 @@ void main() {
     // The panel stays on the transaction, now with its label.
     expect(openTransaction(), '48301');
     expect(inPanel(find.text('Actualizar etiqueta')), findsOneWidget);
+  });
+
+  testWidgets('another analyst labels: the row and the progress update', (
+    tester,
+  ) async {
+    // TX-48301 is the row of 22:47.
+    Finder badgeOfRow() => find.descendant(
+      of: find.ancestor(of: find.text('22:47'), matching: find.byType(Row)),
+      matching: find.byType(StatusBadge),
+    );
+    await pumpScreen(tester);
+    expect(find.text('5/8 etiquetadas'), findsOneWidget);
+
+    // Another analyst labels it and Realtime announces it. The store waits a timer:
+    // in real time, not the test's fake clock.
+    await tester.runAsync(
+      () => store.saveLabel(
+        transactionId: 48301,
+        values: const LabelValues(
+          verdict: Verdict.fraud,
+          confidence: ConfidenceLevel.high,
+          severity: Severity.high,
+          fraudTypes: [FraudType.phishing],
+        ),
+        analystId: 'b',
+        analystName: 'Mateo Rojas',
+      ),
+    );
+    realtime.simulateLabelChange(48301);
+    await tester.pumpAndSettle();
+
+    expect(find.text('6/8 etiquetadas'), findsOneWidget);
+    expect(tester.widget<StatusBadge>(badgeOfRow().first).label, 'Fraude');
   });
 
   testWidgets('?tx= outside the range moves the range to show it', (

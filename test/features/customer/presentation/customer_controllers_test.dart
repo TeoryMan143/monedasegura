@@ -2,12 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/features/customer/data/customer_repository.dart';
 import 'package:monedasegura/features/customer/data/fake_customer_repository.dart';
 import 'package:monedasegura/features/customer/domain/customer_transactions_query.dart';
 import 'package:monedasegura/features/customer/domain/date_range.dart';
 import 'package:monedasegura/features/customer/presentation/controllers/customer_range_controller.dart';
 import 'package:monedasegura/features/customer/presentation/controllers/customer_view_controller.dart';
+
+import '../../../helpers/fake_realtime.dart';
 
 const _id = FakeCustomerRepository.customerId;
 
@@ -17,6 +20,7 @@ void main() {
   setUp(() {
     container = ProviderContainer(
       overrides: [
+        realtimeServiceProvider.overrideWithValue(fakeRealtime()),
         customerRepositoryProvider.overrideWithValue(
           FakeCustomerRepository(LocalWritesStore()),
         ),

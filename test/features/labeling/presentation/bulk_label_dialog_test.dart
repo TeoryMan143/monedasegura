@@ -9,6 +9,7 @@ import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/errors/failure.dart';
 import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/core/ui/kit.dart';
 import 'package:monedasegura/features/auth/domain/analyst.dart';
@@ -22,6 +23,8 @@ import 'package:monedasegura/features/labeling/presentation/bulk_label_dialog.da
 import 'package:monedasegura/features/transactions/data/fake_transactions_repository.dart';
 import 'package:monedasegura/features/transactions/data/transactions_repository.dart';
 import 'package:monedasegura/features/transactions/presentation/transactions_screen.dart';
+
+import '../../../helpers/fake_realtime.dart';
 
 class _SignedIn extends SessionController {
   @override
@@ -76,6 +79,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          realtimeServiceProvider.overrideWithValue(fakeRealtime()),
           transactionsRepositoryProvider.overrideWithValue(
             FakeTransactionsRepository(store),
           ),

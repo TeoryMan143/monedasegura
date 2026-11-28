@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/catalogs/catalog_providers.dart';
 import '../../../../core/domain/page_result.dart';
+import '../../../../core/realtime/realtime_service.dart';
 import '../../data/transactions_repository.dart';
 import '../../domain/transaction_row.dart';
 import '../../domain/transactions_query.dart';
@@ -9,11 +10,24 @@ import '../../domain/transactions_query.dart';
 /// A failed page shows «Reintentar» at once instead of a long skeleton.
 Duration? _noAutoRetry(int retryCount, Object error) => null;
 
-/// The page of the A-01 list for a query (HU-02). Waits for the `countries` catalog,
+/// Reloads the provider of [ref] when Realtime says that labels changed, for example
+/// because another analyst labeled (HU-16). The query does not change, so the page,
+/// the filters, the sort and the selection stay; the table keeps its rows while the new
+/// ones load. Features never open channels: they only listen to the service.
+void _reloadOnLabelChanges(Ref ref) {
+  final subscription = ref
+      .watch(realtimeServiceProvider)
+      .labelsChanged
+      .listen((_) => ref.invalidateSelf());
+  ref.onDispose(subscription.cancel);
+}
+
+/// The page of the A-01 list for a query (HU-02), reloaded on Realtime label changes. Waits for the `countries` catalog,
 /// which gives each row its country (kept alive, so it loads once per session).
 final transactionsPageProvider = FutureProvider.autoDispose
     .family<PageResult<TransactionRow>, TransactionsQuery>(
       (ref, query) async {
+        _reloadOnLabelChanges(ref);
         final repository = ref.watch(transactionsRepositoryProvider);
         final countries = await ref.watch(countriesProvider.future);
         return repository.fetchPage(query, countries: countries);
@@ -29,6 +43,7 @@ final transactionsPageProvider = FutureProvider.autoDispose
 final transactionsUnlabeledCountProvider = FutureProvider.autoDispose
     .family<int, TransactionsQuery>(
       (ref, query) async {
+        _reloadOnLabelChanges(ref);
         final repository = ref.watch(transactionsRepositoryProvider);
         final countries = await ref.watch(countriesProvider.future);
         return repository.countUnlabeled(query, countries: countries);
