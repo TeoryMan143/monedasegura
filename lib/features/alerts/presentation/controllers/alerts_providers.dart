@@ -6,6 +6,7 @@ import '../../../../core/local_writes/local_writes_provider.dart';
 import '../../../../core/realtime/realtime_service.dart';
 import '../../../../core/supabase/supabase_client_provider.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
+import '../../../customer/presentation/controllers/customer_view_controller.dart';
 import '../../data/alerts_repository.dart';
 import '../../domain/ai_alert.dart';
 import '../../domain/alert_detail.dart';
@@ -56,7 +57,9 @@ final resolveAlertProvider =
         ref
           ..invalidate(alertsPageProvider)
           // The side menu counter drops at once, without waiting for Realtime.
-          ..invalidate(pendingAlertsCountProvider);
+          ..invalidate(pendingAlertsCountProvider)
+          // A-02 shows how many alerts of the customer are still pending.
+          ..invalidate(customerViewProvider);
         ref.invalidate(alertDetailProvider(input.alertId));
       };
     }, name: 'resolveAlertProvider');

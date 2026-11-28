@@ -1,9 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:monedasegura/core/catalogs/catalog_providers.dart';
 import 'package:monedasegura/core/domain/alert_status.dart';
-import 'package:monedasegura/core/domain/catalog_models.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/page_result.dart';
 import 'package:monedasegura/core/errors/failure.dart';
@@ -15,6 +13,8 @@ import 'package:monedasegura/features/alerts/domain/resolve_alert_input.dart';
 import 'package:monedasegura/features/alerts/presentation/controllers/alerts_providers.dart';
 import 'package:monedasegura/features/auth/domain/analyst.dart';
 import 'package:monedasegura/features/auth/presentation/controllers/session_controller.dart';
+import 'package:monedasegura/features/customer/domain/customer_view.dart';
+import 'package:monedasegura/features/customer/presentation/controllers/customer_view_controller.dart';
 
 class _MockRepository extends Mock implements AlertsRepository {}
 
@@ -44,16 +44,6 @@ final _alert = AiAlert(
   generatedAt: DateTime.utc(2026, 11, 5),
 );
 
-const _fraudTypes = [
-  CatalogFraudType(
-    id: 1,
-    code: 'ATO',
-    name: 'Robo de cuenta',
-    description: '',
-    colorHex: '#000000',
-  ),
-];
-
 const _input = ResolveAlertInput(
   alertId: 'a1',
   action: ResolveAlertAction.reject,
@@ -71,24 +61,28 @@ void main() {
     repository = _MockRepository();
     when(() => repository.list(any()))
         .thenAnswer((_) async => PageResult(items: [_alert], total: 1));
-    when(
-      () => repository.resolve(
-        any(),
-        fraudTypes: any(named: 'fraudTypes'),
-        analystId: any(named: 'analystId'),
-        analystName: any(named: 'analystName'),
-      ),
-    ).thenAnswer((_) async {});
+    when(() => repository.resolve(any())).thenAnswer((_) async {});
   });
 
-  ProviderContainer containerFor({bool signedIn = true}) {
+  ProviderContainer containerFor({
+    bool signedIn = true,
+    void Function()? onCustomerLoad,
+  }) {
     final container = ProviderContainer(
       overrides: [
         alertsRepositoryProvider.overrideWithValue(repository),
         sessionProvider.overrideWith(
           signedIn ? _SignedInSession.new : _SignedOutSession.new,
         ),
-        fraudTypesProvider.overrideWith((ref) async => _fraudTypes),
+        customerViewProvider('c1').overrideWith((ref) async {
+          onCustomerLoad?.call();
+          return const CustomerView(
+            id: 'c1',
+            fullName: 'Juan Pérez',
+            accounts: [],
+            pendingAlerts: 1,
+          );
+        }),
       ],
     );
     addTearDown(container.dispose);
@@ -119,7 +113,7 @@ void main() {
     expect(result.modelVersion, 'v2.1');
   });
 
-  test('resolving sends the analyst and reloads the inbox', () async {
+  test('resolving sends the input and reloads the inbox', () async {
     final container = containerFor();
     container.listen(alertsPageProvider(const AlertsQuery()), (_, _) {});
     await container.read(alertsPageProvider(const AlertsQuery()).future);
@@ -127,15 +121,20 @@ void main() {
     await container.read(resolveAlertProvider)(_input);
     await container.read(alertsPageProvider(const AlertsQuery()).future);
 
-    verify(
-      () => repository.resolve(
-        _input,
-        fraudTypes: _fraudTypes,
-        analystId: 'an1',
-        analystName: 'Laura Gómez',
-      ),
-    ).called(1);
+    verify(() => repository.resolve(_input)).called(1);
     verify(() => repository.list(any())).called(2);
+  });
+
+  test('resolving reloads the pending alerts of the customer view', () async {
+    var loads = 0;
+    final container = containerFor(onCustomerLoad: () => loads++);
+    container.listen(customerViewProvider('c1'), (_, _) {});
+    await container.read(customerViewProvider('c1').future);
+
+    await container.read(resolveAlertProvider)(_input);
+    await container.read(customerViewProvider('c1').future);
+
+    expect(loads, 2);
   });
 
   test('resolving without a session fails and writes nothing', () async {
@@ -145,25 +144,12 @@ void main() {
       container.read(resolveAlertProvider)(_input),
       throwsA(isA<UnauthorizedFailure>()),
     );
-    verifyNever(
-      () => repository.resolve(
-        any(),
-        fraudTypes: any(named: 'fraudTypes'),
-        analystId: any(named: 'analystId'),
-        analystName: any(named: 'analystName'),
-      ),
-    );
+    verifyNever(() => repository.resolve(any()));
   });
 
   test('a conflict reaches the screen and the inbox is not reloaded', () async {
-    when(
-      () => repository.resolve(
-        any(),
-        fraudTypes: any(named: 'fraudTypes'),
-        analystId: any(named: 'analystId'),
-        analystName: any(named: 'analystName'),
-      ),
-    ).thenThrow(const Failure.conflict(key: 'alert_already_resolved'));
+    when(() => repository.resolve(any()))
+        .thenThrow(const Failure.conflict(key: 'alert_already_resolved'));
     final container = containerFor();
     container.listen(alertsPageProvider(const AlertsQuery()), (_, _) {});
     await container.read(alertsPageProvider(const AlertsQuery()).future);
