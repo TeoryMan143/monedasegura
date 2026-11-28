@@ -116,6 +116,7 @@ All RPCs:
 | `fraud_over_time(p_from, p_to, p_country)` | Frauds per week: `period_start` (Monday, UTC) and `fraud_count`. A week without frauds has no row; the app fills it with 0. | — |
 | `fraud_grouped(p_by text, p_from, p_to, p_country)` | Frauds per `'type'`, `'channel'` or `'country'` as `key` (the code) and `count`. By type, a fraud with two types counts once in each. | `invalid_group_by` |
 | `ai_performance(p_from, p_to, p_country)` | Alerts per `suggested_type_code`, `status` and `final_type_code` (`NONE` when rejected, null while pending), for the alerts generated in the range, of customers of the country. Feeds the "IA" tab and the confusion matrix. | — |
+| `simulate_ai_alert()` | The simulated AI (HU-06, HU-16): raises one new pending alert on the most unusual of 200 random recent outgoing transactions that are in no alert, with its transaction and 2–5 reasons written with the seed's texts (`seed.reason_text`); the `notify_new_alert` trigger then notifies every analyst. `security definer`, **only `service_role`** can execute it (SQL editor, a script with the service key, `tool/alert_simulator`), never an analyst. Returns the alert as JSON. | `seed_not_installed`, `no_candidate_transaction` |
 
 The four statistics functions are `security invoker` (RLS applies), take the same three
 filters and treat a null filter as "no filter". They return a few dozen rows at most.

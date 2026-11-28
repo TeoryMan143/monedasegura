@@ -730,6 +730,9 @@ note as N_rules
     audit_log. No UPDATE/DELETE grants for <i>authenticated</i>.
   • <b>Notifications:</b> AFTER INSERT trigger on ai_alerts creates one
     <i>alert_new</i> notification per analyst (per-analyst read state).
+  • <b>Simulated AI:</b> RPC <i>simulate_ai_alert()</i> raises one new pending alert
+    (with its transaction and reasons) so the notification flow can be shown; only
+    <i>service_role</i> can run it, never an analyst from the app.
 end note
 
 note as N_supabase

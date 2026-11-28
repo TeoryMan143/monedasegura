@@ -116,3 +116,60 @@ where a.code = 'AL-1777';
   medium / high / critical in every currency, defined in `catalogs.sql`.
 - To change the data, edit `generator.sql` and reset. If you change a staging table
   (`seed.stg_*`), drop it once by hand: `generator.sql` only creates the ones that are missing.
+
+## Simulate a new AI alert (HU-06, HU-16)
+
+The seeded alerts all have past dates, so they never reach the bell as new. To see the
+realtime notification flow, `public.simulate_ai_alert()` (migration
+`20261128120000_simulate_ai_alert.sql`) raises **one new pending alert**:
+
+- It picks the most unusual of 200 random outgoing transactions of the last 30 days of data
+  that are in no alert yet, compared with the account's previous 90 days.
+- It writes the alert, its transaction and 2–5 reasons with the generator's texts
+  (`seed.reason_text`), so it needs `generator.sql` installed.
+- The `trg_ai_alerts_notify` trigger then creates **one notification per analyst**, and the
+  app shows the toast and the bell counter through Realtime.
+- It returns the new alert as JSON: `code`, `score`, `suggested_type`, `customer_name`,
+  `transaction_id`, `reasons`, `notified_analysts`…
+
+**Only `service_role` can run it.** `anon` and `authenticated` have no `EXECUTE`, so no
+analyst can raise alerts from the app. Run it in one of these ways:
+
+1. **SQL editor** of the dashboard (it runs as `postgres`):
+
+   ```sql
+   select public.simulate_ai_alert();
+   ```
+
+2. **The alert simulator**, a separate desktop app in `tool/alert_simulator` with buttons to
+   raise one or five alerts and an automatic mode (one every 1, 2 or 5 minutes while the window
+   is open). It reads the project URL and the service key from environment variables; see
+   [`tool/alert_simulator/README.md`](../../tool/alert_simulator/README.md).
+
+3. **Any HTTP client** with the service key, for example from PowerShell:
+
+   ```powershell
+   Invoke-RestMethod -Method Post -Uri "$env:SUPABASE_URL/rest/v1/rpc/simulate_ai_alert" `
+     -Headers @{ apikey = $env:SUPABASE_SERVICE_ROLE_KEY } -ContentType 'application/json' -Body '{}'
+   ```
+
+   With a legacy `service_role` key (a JWT, `eyJ…`), also send
+   `Authorization = "Bearer $env:SUPABASE_SERVICE_ROLE_KEY"`.
+
+The service key is in Project Settings → API Keys (`secret` / `service_role`). Keep it in an
+environment variable of your terminal: never in `env.json`, which the app compiles, nor in git.
+
+To check the result:
+
+```sql
+select a.code, a.score, a.summary, count(n.*) as notifications
+from public.ai_alerts a
+left join public.notifications n on n.alert_id = a.id
+where a.generated_at > now() - interval '10 minutes'
+group by a.id order by a.generated_at desc;
+```
+
+It fails with `seed_not_installed` if `generator.sql` is missing, and with
+`no_candidate_transaction` when every recent transaction already has an alert. A reset removes
+the simulated alerts with the rest of the data. `supabase test db` covers it in
+`supabase/tests/simulate_ai_alert_test.sql`.
