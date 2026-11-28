@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/page_result.dart';
+import '../../../../core/realtime/realtime_service.dart';
 import '../../data/customer_repository.dart';
 import '../../domain/customer_transaction.dart';
 import '../../domain/customer_transactions_query.dart';
@@ -10,6 +11,17 @@ import 'customer_range_controller.dart';
 
 /// A failed request shows «Reintentar» at once instead of a long skeleton.
 Duration? _noAutoRetry(int retryCount, Object error) => null;
+
+/// Reloads the provider of [ref] when Realtime says that labels changed, for example
+/// because another analyst labeled (HU-16). The range, account, page and selection
+/// stay; the table keeps its rows while the new ones load.
+void _reloadOnLabelChanges(Ref ref) {
+  final subscription = ref
+      .watch(realtimeServiceProvider)
+      .labelsChanged
+      .listen((_) => ref.invalidateSelf());
+  ref.onDispose(subscription.cancel);
+}
 
 /// The customer, their accounts and pending alerts: the part of A-02 that does not
 /// depend on the range (HU-03).
@@ -81,6 +93,7 @@ class CustomerTransactionsQueryNotifier
 final customerTransactionsPageProvider = FutureProvider.autoDispose
     .family<PageResult<CustomerTransaction>, String>(
       (ref, customerId) async {
+        _reloadOnLabelChanges(ref);
         final repository = ref.watch(customerRepositoryProvider);
         final range = ref.watch(customerDateRangeProvider(customerId));
         final query = ref.watch(customerTransactionsQueryProvider(customerId));
@@ -97,6 +110,7 @@ final customerTransactionsPageProvider = FutureProvider.autoDispose
 final customerLabelProgressProvider = FutureProvider.autoDispose
     .family<LabelProgress, String>(
       (ref, customerId) async {
+        _reloadOnLabelChanges(ref);
         final repository = ref.watch(customerRepositoryProvider);
         final range = ref.watch(customerDateRangeProvider(customerId));
         final customer = await ref.watch(
