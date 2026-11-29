@@ -7,7 +7,7 @@ import 'package:monedasegura/app/app.dart';
 import 'package:monedasegura/app/shell/side_menu.dart';
 import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/core/realtime/connection_status.dart';
 import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
 import 'package:monedasegura/core/realtime/realtime_service.dart';
@@ -61,7 +61,7 @@ void main() {
           ),
           // An empty list: these tests look at the shell, not at A-01.
           transactionsRepositoryProvider.overrideWithValue(
-            FakeTransactionsRepository(LocalWritesStore(), rows: const []),
+            FakeTransactionsRepository(FakeLabels(), rows: const []),
           ),
           catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
           alertsRepositoryProvider.overrideWithValue(alerts),

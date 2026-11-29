@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/verdict.dart';
-import 'package:monedasegura/core/local_writes/local_writes_models.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels_models.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/features/audit/data/audit_repository.dart';
 import 'package:monedasegura/features/audit/data/fake_audit_repository.dart';
@@ -23,7 +23,7 @@ void main() {
     await font.load();
   });
 
-  late LocalWritesStore store;
+  late FakeLabels labels;
 
   Future<void> pumpDialog(WidgetTester tester, int transactionId) async {
     tester.view
@@ -33,7 +33,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          auditRepositoryProvider.overrideWithValue(FakeAuditRepository(store)),
+          auditRepositoryProvider.overrideWithValue(
+            FakeAuditRepository(labels),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.light(),
@@ -52,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  setUp(() => store = LocalWritesStore(delay: Duration.zero));
+  setUp(() => labels = FakeLabels(delay: Duration.zero));
 
   testWidgets('lists the changes newest first, before → after', (tester) async {
     await pumpDialog(tester, FakeAuditRepository.historyTransactionId);
@@ -99,9 +101,9 @@ void main() {
     );
   });
 
-  testWidgets('a label saved in this session shows first', (tester) async {
+  testWidgets('a label just saved shows first', (tester) async {
     await tester.runAsync(
-      () => store.saveLabel(
+      () => labels.saveLabel(
         transactionId: FakeAuditRepository.historyTransactionId,
         values: const LabelValues(
           verdict: Verdict.notFraud,
@@ -114,7 +116,6 @@ void main() {
 
     await pumpDialog(tester, FakeAuditRepository.historyTransactionId);
 
-    expect(find.text('En esta sesión'), findsOneWidget);
     expect(find.text('Juan Camilo Borrero'), findsOneWidget);
     expect(find.textContaining(RegExp('^ahora · ')), findsOneWidget);
   });

@@ -10,7 +10,7 @@ import 'package:monedasegura/app/app.dart';
 import 'package:monedasegura/app/router.dart';
 import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
 import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
@@ -63,7 +63,7 @@ void main() {
       ..physicalSize = const Size(1280, 720)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final store = LocalWritesStore(delay: Duration.zero);
+    final store = FakeLabels(delay: Duration.zero);
     final overrides = [
       sessionProvider.overrideWith(_SignedIn.new),
       authRepositoryProvider.overrideWith((ref) => FakeAuthRepository()),
@@ -83,7 +83,7 @@ void main() {
         FakeCustomerRepository(store),
       ),
       labelingRepositoryProvider.overrideWithValue(
-        FakeLabelingRepository(LocalLabelWriter(store)),
+        FakeLabelingRepository(FakeLabelWriter(store)),
       ),
     ];
     // A ProviderScope, not a container of the test: it is disposed with the tree, so

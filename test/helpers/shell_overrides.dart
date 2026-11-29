@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
 import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/features/notifications/data/notifications_repository.dart';
@@ -60,7 +60,7 @@ List<Override> shellOverrides({
   // An empty list: these tests check the shell, and table rows drawn with the wide test
   // font would not fit (the transactions tests load the real font).
   transactionsRepositoryProvider.overrideWithValue(
-    FakeTransactionsRepository(LocalWritesStore(), rows: const []),
+    FakeTransactionsRepository(FakeLabels(), rows: const []),
   ),
   catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
   realtimeServiceProvider.overrideWith((ref) {

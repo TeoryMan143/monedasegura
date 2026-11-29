@@ -4,7 +4,7 @@ import '../../../core/domain/currency.dart';
 import '../../../core/domain/fraud_type.dart';
 import '../../../core/domain/verdict.dart';
 import '../../../core/errors/failure.dart';
-import '../../../core/local_writes/local_writes_store.dart';
+import '../../../core/fake_backend/fake_labels.dart';
 import '../domain/customer_report.dart';
 import '../domain/date_range.dart';
 import '../domain/report_enums.dart';
@@ -14,10 +14,10 @@ import 'fake_customer_repository.dart';
 /// [CustomerReportRepository] without a backend: «Ana María Rojas», the customer of
 /// [FakeCustomerRepository], with the same accounts. Dates are relative to [now].
 class FakeCustomerReportRepository implements CustomerReportRepository {
-  FakeCustomerReportRepository(this._localWrites, {DateTime? now})
+  FakeCustomerReportRepository(this._labels, {DateTime? now})
     : _now = now ?? DateTime.now();
 
-  final LocalWritesStore _localWrites;
+  final FakeLabels _labels;
   final DateTime _now;
 
   static const _id = FakeCustomerRepository.customerId;
@@ -170,12 +170,11 @@ class FakeCustomerReportRepository implements CustomerReportRepository {
       ),
     ];
     return CustomerHistory(
-      labels: withLocalHistory(
+      labels: _withFakeLabels(
         [
           for (final item in labels)
             if (range.contains(item.occurredAt)) item,
         ]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt)),
-        _localWrites,
       ),
       alerts: [
         for (final alert in alerts)
@@ -183,4 +182,17 @@ class FakeCustomerReportRepository implements CustomerReportRepository {
       ],
     );
   }
+
+  /// [items] with the verdict, analyst and date of the labels saved in [_labels].
+  List<LabelHistoryItem> _withFakeLabels(List<LabelHistoryItem> items) => [
+    for (final item in items)
+      switch (_labels.labelFor(item.transactionId)) {
+        final label? => item.copyWith(
+          verdict: label.values.verdict,
+          analystName: label.analystName,
+          labeledAt: label.updatedAt,
+        ),
+        null => item,
+      },
+  ];
 }

@@ -8,7 +8,7 @@ import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/errors/failure.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/core/ui/kit.dart';
@@ -61,17 +61,14 @@ void main() {
     await font.load();
   });
 
-  late LocalWritesStore store;
+  late FakeLabels store;
 
   Future<void> pumpList(
     WidgetTester tester, {
     Set<int> failing = const {},
     String? rejectedKey,
   }) async {
-    store = LocalWritesStore(
-      delay: Duration.zero,
-      failingTransactionIds: failing,
-    );
+    store = FakeLabels(delay: Duration.zero, failingTransactionIds: failing);
     tester.view
       ..physicalSize = const Size(1280, 720)
       ..devicePixelRatio = 1;
@@ -85,8 +82,8 @@ void main() {
           ),
           labelingRepositoryProvider.overrideWithValue(
             rejectedKey == null
-                ? FakeLabelingRepository(LocalLabelWriter(store))
-                : _RejectingRepository(LocalLabelWriter(store), rejectedKey),
+                ? FakeLabelingRepository(FakeLabelWriter(store))
+                : _RejectingRepository(FakeLabelWriter(store), rejectedKey),
           ),
           catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
           sessionProvider.overrideWith(_SignedIn.new),

@@ -10,16 +10,15 @@ import '../../../core/domain/severity.dart';
 import '../../../core/domain/verdict.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/errors/failure_mapper.dart';
-import '../../../core/local_writes/local_writes_models.dart';
-import '../../../core/local_writes/local_writes_provider.dart';
-import '../../../core/local_writes/local_writes_store.dart';
+import '../../../core/fake_backend/fake_labels.dart';
+import '../../../core/fake_backend/fake_labels_models.dart';
 import '../../../core/supabase/supabase_client_provider.dart';
 import '../domain/classification_target.dart';
 import '../domain/label_form.dart';
 import 'labeling_repository.dart';
 
 /// Where a label is saved (HU-04). The panel and [LabelingRepository] only see this
-/// interface, so moving from memory to the database is changing [labelWriterProvider].
+/// interface: [labelWriterProvider] decides where labels go.
 abstract interface class LabelWriter {
   /// Saves [form], which must already pass `validateLabel`, as the given analyst.
   Future<SavedLabel> save({
@@ -38,18 +37,14 @@ abstract interface class LabelWriter {
     required String analystId,
     required String analystName,
   });
-
-  /// A label this writer holds that the database does not have yet, to show over the
-  /// database's one. Always null once labels are written to the database.
-  SavedLabel? pendingLabelFor(int transactionId);
 }
 
-/// The prototype: labels stay in the [LocalWritesStore] while the app is open, for every
-/// analyst who signs in. The store also keeps the audit entry.
-class LocalLabelWriter implements LabelWriter {
-  LocalLabelWriter(this._store);
+/// Without a backend (`USE_FAKE_DATA` and tests): labels go to [FakeLabels], which also
+/// keeps their audit entries, and stay while the app is open.
+class FakeLabelWriter implements LabelWriter {
+  FakeLabelWriter(this._labels);
 
-  final LocalWritesStore _store;
+  final FakeLabels _labels;
 
   @override
   Future<SavedLabel> save({
@@ -58,13 +53,13 @@ class LocalLabelWriter implements LabelWriter {
     required String analystId,
     required String analystName,
   }) async {
-    final saved = await _store.saveLabel(
+    final saved = await _labels.saveLabel(
       transactionId: transactionId,
       values: _values(form),
       analystId: analystId,
       analystName: analystName,
     );
-    return savedLabelFromLocal(saved);
+    return savedLabelFromFake(saved);
   }
 
   @override
@@ -73,7 +68,7 @@ class LocalLabelWriter implements LabelWriter {
     required LabelForm form,
     required String analystId,
     required String analystName,
-  }) => _store.saveLabels(
+  }) => _labels.saveLabels(
     transactionIds: transactionIds,
     values: _values(form),
     analystId: analystId,
@@ -91,10 +86,10 @@ class LocalLabelWriter implements LabelWriter {
     );
   }
 
-  @override
-  SavedLabel? pendingLabelFor(int transactionId) =>
-      switch (_store.labelFor(transactionId)) {
-        final local? => savedLabelFromLocal(local),
+  /// The label of [transactionId], or null if it has none.
+  SavedLabel? labelFor(int transactionId) =>
+      switch (_labels.labelFor(transactionId)) {
+        final label? => savedLabelFromFake(label),
         null => null,
       };
 }
@@ -104,7 +99,7 @@ class LocalLabelWriter implements LabelWriter {
 /// label back for the analyst's name and the date.
 ///
 /// Every error comes from the database: the failing demo case (E-03) is only simulated
-/// by [LocalLabelWriter].
+/// by [FakeLabelWriter].
 class SupabaseLabelWriter implements LabelWriter {
   SupabaseLabelWriter(this._client, {required this.fraudTypes});
 
@@ -147,9 +142,6 @@ class SupabaseLabelWriter implements LabelWriter {
     }
   }
 
-  @override
-  SavedLabel? pendingLabelFor(int transactionId) => null;
-
   /// Calls `label_transactions`, which returns how many already had a label.
   Future<int> _labelTransactions(
     Set<int> transactionIds,
@@ -179,11 +171,11 @@ class SupabaseLabelWriter implements LabelWriter {
 }
 
 /// Where the app saves labels: in Supabase ([SupabaseLabelWriter]), so they are still
-/// there after a restart. In memory ([LocalLabelWriter]) without a backend
-/// (`USE_FAKE_DATA`) or to compare with the prototype (`USE_LOCAL_WRITES`).
+/// there after a restart. In memory ([FakeLabelWriter]) without a backend
+/// (`USE_FAKE_DATA`).
 final labelWriterProvider = Provider<LabelWriter>(
-  (ref) => Env.useFakeData || Env.useLocalWrites
-      ? LocalLabelWriter(ref.watch(localWritesStoreProvider))
+  (ref) => Env.useFakeData
+      ? FakeLabelWriter(ref.watch(fakeLabelsProvider))
       : SupabaseLabelWriter(
           ref.watch(supabaseClientProvider),
           fraudTypes: () => ref.read(fraudTypesProvider.future),
@@ -211,3 +203,14 @@ String? _justification(LabelForm form) {
   final text = form.justification.trim();
   return text.isEmpty ? null : text;
 }
+
+/// A row of [FakeLabels] as the panel shows it.
+SavedLabel savedLabelFromFake(FakeLabel label) => SavedLabel(
+  verdict: label.values.verdict,
+  confidence: label.values.confidence,
+  severity: label.values.severity,
+  justification: label.values.justification,
+  fraudTypes: label.values.fraudTypes,
+  analystName: label.analystName,
+  updatedAt: label.updatedAt,
+);

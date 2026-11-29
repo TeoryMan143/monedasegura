@@ -8,7 +8,7 @@ import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/severity.dart';
 import 'package:monedasegura/core/domain/verdict.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/features/alerts/domain/ai_alert.dart';
 import 'package:monedasegura/features/alerts/domain/alert_detail.dart';
 import 'package:monedasegura/features/alerts/domain/alert_transaction.dart';
@@ -120,8 +120,8 @@ void main() {
         statisticsRepositoryProvider.overrideWithValue(repository),
         labelingRepositoryProvider.overrideWithValue(
           FakeLabelingRepository(
-            LocalLabelWriter(
-              LocalWritesStore(
+            FakeLabelWriter(
+              FakeLabels(
                 delay: Duration.zero,
                 failingTransactionIds: const {_failing},
               ),

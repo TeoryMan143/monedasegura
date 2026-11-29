@@ -4,7 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/features/customer/data/customer_report_repository.dart';
 import 'package:monedasegura/features/customer/data/customer_repository.dart';
@@ -43,10 +43,10 @@ void main() {
       ProviderScope(
         overrides: [
           customerReportRepositoryProvider.overrideWithValue(
-            FakeCustomerReportRepository(LocalWritesStore()),
+            FakeCustomerReportRepository(FakeLabels()),
           ),
           customerRepositoryProvider.overrideWithValue(
-            FakeCustomerRepository(LocalWritesStore()),
+            FakeCustomerRepository(FakeLabels()),
           ),
         ],
         child: MaterialApp(

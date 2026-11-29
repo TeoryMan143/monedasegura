@@ -12,7 +12,7 @@ import '../../../core/domain/transaction_type.dart';
 import '../../../core/domain/verdict.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/errors/failure_mapper.dart';
-import '../../../core/local_writes/local_writes_models.dart';
+import '../../../core/fake_backend/fake_labels.dart';
 import '../../../core/supabase/supabase_client_provider.dart';
 import '../domain/classification_target.dart';
 import '../domain/label_form.dart';
@@ -22,8 +22,7 @@ import 'label_writer.dart';
 /// Reads the transaction of the N-02 panel from the database and saves its label
 /// through a [LabelWriter] (HU-04).
 ///
-/// The repository does not know where labels go: [labelWriterProvider] decides it. A
-/// label the writer holds and the database does not have yet shows over the database's.
+/// The repository does not know where labels go: [labelWriterProvider] decides it.
 class LabelingRepository {
   LabelingRepository(this._client, this._writer);
 
@@ -64,13 +63,10 @@ class LabelingRepository {
       if (row == null) throw const Failure.notFound();
       final label = results[1] as Map<String, dynamic>?;
       final alerts = results[2]! as List<dynamic>;
-      return withPendingLabel(
-        targetFromRow(
-          row,
-          label: label == null ? null : savedLabelFromRow(label),
-          alert: strongestAlert(alerts),
-        ),
-        _writer,
+      return targetFromRow(
+        row,
+        label: label == null ? null : savedLabelFromRow(label),
+        alert: strongestAlert(alerts),
       );
     } catch (error) {
       throw mapToFailure(error);
@@ -104,25 +100,6 @@ class LabelingRepository {
     analystName: analystName,
   );
 }
-
-/// [target] with the label [writer] holds, if the database does not have it yet.
-ClassificationTarget withPendingLabel(
-  ClassificationTarget target,
-  LabelWriter writer,
-) => switch (writer.pendingLabelFor(target.id)) {
-  final pending? => target.copyWith(label: pending),
-  null => target,
-};
-
-SavedLabel savedLabelFromLocal(LocalLabel local) => SavedLabel(
-  verdict: local.values.verdict,
-  confidence: local.values.confidence,
-  severity: local.values.severity,
-  justification: local.values.justification,
-  fraudTypes: local.values.fraudTypes,
-  analystName: local.analystName,
-  updatedAt: local.updatedAt,
-);
 
 /// A row of `v_transactions_list` with the columns of the panel.
 ClassificationTarget targetFromRow(
@@ -192,10 +169,12 @@ TargetAlert? strongestAlert(List<dynamic> rows) {
 }
 
 /// The labeling repository of the app. With `--dart-define=USE_FAKE_DATA=true` (no
-/// backend) it is [FakeLabelingRepository]. Both save through [labelWriterProvider].
+/// backend) it is [FakeLabelingRepository], which saves in [FakeLabels].
 final labelingRepositoryProvider = Provider<LabelingRepository>((ref) {
-  final writer = ref.watch(labelWriterProvider);
   return Env.useFakeData
-      ? FakeLabelingRepository(writer)
-      : LabelingRepository(ref.watch(supabaseClientProvider), writer);
+      ? FakeLabelingRepository(FakeLabelWriter(ref.watch(fakeLabelsProvider)))
+      : LabelingRepository(
+          ref.watch(supabaseClientProvider),
+          ref.watch(labelWriterProvider),
+        );
 }, name: 'labelingRepositoryProvider');

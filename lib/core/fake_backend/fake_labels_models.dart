@@ -1,13 +1,12 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import '../domain/alert_status.dart';
 import '../domain/audit_action.dart';
 import '../domain/confidence_level.dart';
 import '../domain/fraud_type.dart';
 import '../domain/severity.dart';
 import '../domain/verdict.dart';
 
-part 'local_writes_models.freezed.dart';
+part 'fake_labels_models.freezed.dart';
 
 /// What the analyst chose for a transaction, in one form or in a bulk one.
 @freezed
@@ -21,15 +20,12 @@ abstract class LabelValues with _$LabelValues {
   }) = _LabelValues;
 }
 
-/// The current label of a transaction in the prototype, as `labels` would hold it.
+/// A row of the fake `labels` table: the current label of a transaction.
 @freezed
-abstract class LocalLabel with _$LocalLabel {
-  const factory LocalLabel({
+abstract class FakeLabel with _$FakeLabel {
+  const factory FakeLabel({
     required int transactionId,
     required LabelValues values,
-
-    /// The alert that produced the label. Null for a manual label.
-    String? alertId,
 
     /// The last analyst who saved it.
     required String analystId,
@@ -39,41 +35,21 @@ abstract class LocalLabel with _$LocalLabel {
 
     /// 1 when created, plus one per edit.
     required int version,
-  }) = _LocalLabel;
+  }) = _FakeLabel;
 }
 
-/// How an alert was resolved in the prototype.
+/// A row of the fake `audit_log`. [oldValue] and [newValue] use database values.
 @freezed
-abstract class AlertResolution with _$AlertResolution {
-  const factory AlertResolution({
-    required String alertId,
-    required AlertStatus status,
-    required String analystId,
-    required String analystName,
-    required DateTime resolvedAt,
-
-    /// Null when the alert was rejected.
-    FraudType? finalType,
-  }) = _AlertResolution;
-}
-
-/// One change, as `audit_log` would hold it. [oldValue] and [newValue] use database values.
-@freezed
-abstract class AuditEntry with _$AuditEntry {
-  const factory AuditEntry({
+abstract class FakeAuditEntry with _$FakeAuditEntry {
+  const factory FakeAuditEntry({
     required AuditAction action,
     required String analystId,
     required String analystName,
     required DateTime createdAt,
-
-    /// Null in the entry of the alert itself.
-    int? transactionId,
-
-    /// Null for a manual label.
-    String? alertId,
+    required int transactionId,
 
     /// Null when the label is created.
     Map<String, Object?>? oldValue,
     required Map<String, Object?> newValue,
-  }) = _AuditEntry;
+  }) = _FakeAuditEntry;
 }

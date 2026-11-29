@@ -172,7 +172,6 @@ void main() {
       AuditAction.confirmAlert,
     ]);
     expect(history.entries.map((entry) => entry.id), [20001, 15560, 15559]);
-    expect(history.entries.any((entry) => entry.fromSession), isFalse);
     expect(history.alerts.single.code, 'AL-2496');
 
     final auditRequests = requests.where((r) => r.path == '/rest/v1/audit_log');

@@ -6,7 +6,7 @@ import '../../../core/domain/security_event_type.dart';
 import '../../../core/domain/transaction_type.dart';
 import '../../../core/domain/verdict.dart';
 import '../../../core/errors/failure.dart';
-import '../../../core/local_writes/local_writes_store.dart';
+import '../../../core/fake_backend/fake_labels.dart';
 import '../domain/customer_activity.dart';
 import '../domain/customer_transaction.dart';
 import '../domain/customer_transactions_query.dart';
@@ -24,11 +24,11 @@ import 'customer_repository.dart';
 /// The two late transfers of yesterday are 6 minutes apart, one in Medellín and one in
 /// Bogotá, so the offline map shows an impossible travel (HU-11).
 class FakeCustomerRepository implements CustomerRepository {
-  FakeCustomerRepository(this._localWrites, {DateTime? now})
+  FakeCustomerRepository(this._labels, {DateTime? now})
     : _rows = _prototypeRows(now ?? DateTime.now()),
       _events = _securityEvents(now ?? DateTime.now());
 
-  final LocalWritesStore _localWrites;
+  final FakeLabels _labels;
   final List<CustomerTransaction> _rows;
   final List<SecurityEvent> _events;
 
@@ -80,7 +80,7 @@ class FakeCustomerRepository implements CustomerRepository {
     DateRange range, {
     String? accountId,
   }) async {
-    final rows = withLocalLabels(_inRange(range, accountId), _localWrites);
+    final rows = withFakeLabels(_inRange(range, accountId), _labels);
     return LabelProgress(
       labeled: rows.where((row) => row.isLabeled).length,
       total: rows.length,
@@ -129,9 +129,9 @@ class FakeCustomerRepository implements CustomerRepository {
         return query.ascending ? order : -order;
       });
     return PageResult(
-      items: withLocalLabels(
+      items: withFakeLabels(
         rows.skip(query.from).take(query.pageSize).toList(),
-        _localWrites,
+        _labels,
       ),
       total: rows.length,
     );
@@ -148,7 +148,7 @@ class FakeCustomerRepository implements CustomerRepository {
         return order != 0 ? order : a.id.compareTo(b.id);
       });
     return CustomerActivity(
-      transactions: withLocalLabels(transactions, _localWrites),
+      transactions: withFakeLabels(transactions, _labels),
       securityEvents: [
         for (final event in _events)
           if (range.contains(event.occurredAt)) event,
@@ -168,6 +168,21 @@ class FakeCustomerRepository implements CustomerRepository {
         .toList();
   }
 }
+
+/// [rows] with the labels saved in [labels], as the view joins `labels`.
+List<CustomerTransaction> withFakeLabels(
+  List<CustomerTransaction> rows,
+  FakeLabels labels,
+) => [
+  for (final row in rows)
+    switch (labels.labelFor(row.id)) {
+      final label? => row.copyWith(
+        isLabeled: true,
+        verdict: label.values.verdict,
+      ),
+      null => row,
+    },
+];
 
 const _savings = '00000000-0000-4000-9000-000000000001';
 const _checking = '00000000-0000-4000-9000-000000000201';

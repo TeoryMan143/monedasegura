@@ -13,8 +13,8 @@ import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/page_result.dart';
 import 'package:monedasegura/core/domain/verdict.dart';
 import 'package:monedasegura/core/errors/failure.dart';
-import 'package:monedasegura/core/local_writes/local_writes_models.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels_models.dart';
 import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
 import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
@@ -32,7 +32,7 @@ import '../../../helpers/fake_realtime.dart';
 
 /// Never answers: the screen stays in its loading state (E-01).
 class _PendingRepository extends FakeTransactionsRepository {
-  _PendingRepository() : super(LocalWritesStore());
+  _PendingRepository() : super(FakeLabels());
 
   @override
   Future<PageResult<TransactionRow>> fetchPage(
@@ -43,7 +43,7 @@ class _PendingRepository extends FakeTransactionsRepository {
 
 /// Always fails as if the network were down.
 class _FailingRepository extends FakeTransactionsRepository {
-  _FailingRepository() : super(LocalWritesStore());
+  _FailingRepository() : super(FakeLabels());
 
   @override
   Future<PageResult<TransactionRow>> fetchPage(
@@ -85,7 +85,7 @@ void main() {
             (realtime = fakeRealtime()),
           ),
           transactionsRepositoryProvider.overrideWithValue(
-            repository ?? FakeTransactionsRepository(LocalWritesStore()),
+            repository ?? FakeTransactionsRepository(FakeLabels()),
           ),
           catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
         ],
@@ -181,7 +181,7 @@ void main() {
     'another analyst labels: A-01 updates and keeps search and selection',
     (tester) async {
       // The store stands for the database both analysts share.
-      final store = LocalWritesStore(delay: Duration.zero);
+      final store = FakeLabels(delay: Duration.zero);
       await pumpScreen(tester, repository: FakeTransactionsRepository(store));
       await tester.enterText(
         find.descendant(

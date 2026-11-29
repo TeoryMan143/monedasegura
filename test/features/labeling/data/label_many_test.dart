@@ -8,7 +8,7 @@ import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/severity.dart';
 import 'package:monedasegura/core/domain/verdict.dart';
 import 'package:monedasegura/core/errors/failure.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/features/labeling/data/fake_labeling_repository.dart';
 import 'package:monedasegura/features/labeling/data/label_writer.dart';
 import 'package:monedasegura/features/labeling/domain/label_form.dart';
@@ -22,16 +22,16 @@ const _structuring = LabelForm(
 );
 
 void main() {
-  group('labelMany in the prototype store', () {
-    late LocalWritesStore store;
+  group('labelMany without a backend', () {
+    late FakeLabels store;
     late FakeLabelingRepository repository;
 
     setUp(() {
-      store = LocalWritesStore(
+      store = FakeLabels(
         delay: Duration.zero,
         failingTransactionIds: const {99},
       );
-      repository = FakeLabelingRepository(LocalLabelWriter(store));
+      repository = FakeLabelingRepository(FakeLabelWriter(store));
     });
 
     Future<int> labelMany(Set<int> ids, [LabelForm form = _structuring]) =>

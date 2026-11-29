@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/features/customer/data/customer_repository.dart';
 import 'package:monedasegura/features/customer/data/fake_customer_repository.dart';
 import 'package:monedasegura/features/customer/domain/customer_activity.dart';
@@ -14,7 +14,7 @@ const _id = FakeCustomerRepository.customerId;
 
 /// The prototype data, remembering every range the activity was read for.
 class _RecordingRepository extends FakeCustomerRepository {
-  _RecordingRepository() : super(LocalWritesStore());
+  _RecordingRepository() : super(FakeLabels());
 
   final ranges = <DateRange>[];
 

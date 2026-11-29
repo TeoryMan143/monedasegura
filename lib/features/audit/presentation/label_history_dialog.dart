@@ -141,12 +141,6 @@ class AuditEntryCard extends StatelessWidget {
                 runSpacing: AppSpace.xs,
                 alignment: WrapAlignment.end,
                 children: [
-                  if (entry.fromSession)
-                    const StatusBadge(
-                      label: 'En esta sesión',
-                      tone: StatusTone.neutral,
-                      small: true,
-                    ),
                   StatusBadge(
                     label: [action.label, ?entry.alertCode].join(' · '),
                     tone: action.tone,

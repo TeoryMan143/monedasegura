@@ -13,8 +13,8 @@ import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/severity.dart';
 import 'package:monedasegura/core/domain/verdict.dart';
-import 'package:monedasegura/core/local_writes/local_writes_models.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels_models.dart';
 import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
 import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
@@ -62,7 +62,7 @@ void main() {
   late GoRouter router;
 
   /// The database both analysts share, in the prototype.
-  late LocalWritesStore store;
+  late FakeLabels store;
 
   /// A-02 behind a real router, which keeps the open transaction in `?tx=` as the app's
   /// does. The customer view and the panel share one store, as in the prototype.
@@ -80,7 +80,7 @@ void main() {
       ..physicalSize = const Size(1280, 720)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    store = LocalWritesStore(delay: Duration.zero);
+    store = FakeLabels(delay: Duration.zero);
     final query = [
       if (transactionId != null) 'tx=$transactionId',
       if (at != null) 'at=$at',
@@ -144,7 +144,7 @@ void main() {
             FakeCustomerRepository(store),
           ),
           labelingRepositoryProvider.overrideWithValue(
-            FakeLabelingRepository(LocalLabelWriter(store)),
+            FakeLabelingRepository(FakeLabelWriter(store)),
           ),
           catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
           sessionProvider.overrideWith(_SignedIn.new),

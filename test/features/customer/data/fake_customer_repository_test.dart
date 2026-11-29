@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/features/customer/data/fake_customer_repository.dart';
 import 'package:monedasegura/features/customer/domain/activity_anomalies.dart';
 import 'package:monedasegura/features/customer/domain/date_range.dart';
@@ -8,7 +8,7 @@ import 'package:monedasegura/features/customer/domain/map_point.dart';
 
 void main() {
   final now = DateTime(2026, 3, 31, 12);
-  final repository = FakeCustomerRepository(LocalWritesStore(), now: now);
+  final repository = FakeCustomerRepository(FakeLabels(), now: now);
   final range = DateRange.lastDays(30, until: now);
 
   test(

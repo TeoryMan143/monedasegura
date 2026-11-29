@@ -5,9 +5,12 @@ import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/currency.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/verdict.dart';
-import 'package:monedasegura/core/local_writes/local_writes_models.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels_models.dart';
 import 'package:monedasegura/features/customer/data/customer_report_repository.dart';
+import 'package:monedasegura/features/customer/data/fake_customer_report_repository.dart';
+import 'package:monedasegura/features/customer/data/fake_customer_repository.dart';
+import 'package:monedasegura/features/customer/domain/date_range.dart';
 import 'package:monedasegura/features/customer/domain/report_enums.dart';
 
 // Rows as the seeded database returns them for Luciana Restrepo Torres (HU-10 demo case).
@@ -120,30 +123,31 @@ void main() {
     expect(alert.suggestedType, FraudType.laundering);
   });
 
-  test('a label saved in the session replaces the history entry', () async {
-    final store = LocalWritesStore(delay: Duration.zero);
-    final item = labelItemFromRow({
-      'id': 47022,
-      'code': 'TX-47022',
-      'occurred_at': '2026-09-03T00:58:22+00:00',
-      'verdict': 'fraud',
-      'labeled_by': null,
-      'labeled_at': null,
-    });
-    await store.saveLabel(
-      transactionId: 47022,
+  // Without a backend, a label saved in [FakeLabels] is in the history, as the view
+  // would show it.
+  test('the fake history shows the labels saved in FakeLabels', () async {
+    final now = DateTime(2026, 11, 20, 9);
+    final labels = FakeLabels(delay: Duration.zero);
+    final repository = FakeCustomerReportRepository(labels, now: now);
+    await labels.saveLabel(
+      transactionId: 48302,
       values: const LabelValues(
-        verdict: Verdict.notFraud,
+        verdict: Verdict.fraud,
         confidence: ConfidenceLevel.high,
       ),
       analystId: 'a1',
       analystName: 'Juan Camilo Borrero',
     );
 
-    final merged = withLocalHistory([item], store).single;
+    final history = await repository.fetchHistory(
+      FakeCustomerRepository.customerId,
+      DateRange.lastDays(30, until: now),
+    );
 
-    expect(merged.verdict, Verdict.notFraud);
-    expect(merged.analystName, 'Juan Camilo Borrero');
-    expect(store.labeledTransactionIds, [47022]);
+    final label = history.labels.singleWhere(
+      (item) => item.transactionId == 48302,
+    );
+    expect(label.verdict, Verdict.fraud);
+    expect(label.analystName, 'Juan Camilo Borrero');
   });
 }

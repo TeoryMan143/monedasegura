@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/features/audit/data/audit_repository.dart';
 import 'package:monedasegura/features/audit/data/fake_audit_repository.dart';
@@ -42,7 +42,7 @@ void main() {
     await font.load();
   });
 
-  late LocalWritesStore store;
+  late FakeLabels store;
   late int saves;
 
   Future<void> pumpPanel(
@@ -51,10 +51,7 @@ void main() {
     Set<int> failing = const {},
   }) async {
     saves = 0;
-    store = LocalWritesStore(
-      failingTransactionIds: failing,
-      delay: Duration.zero,
-    );
+    store = FakeLabels(failingTransactionIds: failing, delay: Duration.zero);
     tester.view
       ..physicalSize = const Size(1280, 1400)
       ..devicePixelRatio = 1;
@@ -63,7 +60,7 @@ void main() {
       ProviderScope(
         overrides: [
           labelingRepositoryProvider.overrideWithValue(
-            FakeLabelingRepository(LocalLabelWriter(store)),
+            FakeLabelingRepository(FakeLabelWriter(store)),
           ),
           catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
           auditRepositoryProvider.overrideWithValue(FakeAuditRepository(store)),

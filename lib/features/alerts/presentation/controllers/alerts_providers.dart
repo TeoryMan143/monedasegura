@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/page_result.dart';
 import '../../../../core/errors/failure.dart';
-import '../../../../core/local_writes/local_writes_provider.dart';
 import '../../../../core/realtime/realtime_service.dart';
 import '../../../../core/supabase/supabase_client_provider.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
@@ -18,10 +17,7 @@ Duration? _noAutoRetry(int retryCount, Object error) => null;
 
 /// The alerts repository of the app (HU-06, HU-07, HU-08).
 final alertsRepositoryProvider = Provider<AlertsRepository>(
-  (ref) => AlertsRepository(
-    ref.watch(supabaseClientProvider),
-    ref.watch(localWritesStoreProvider),
-  ),
+  (ref) => AlertsRepository(ref.watch(supabaseClientProvider)),
   name: 'alertsRepositoryProvider',
 );
 
