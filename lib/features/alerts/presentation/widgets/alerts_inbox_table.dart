@@ -50,6 +50,13 @@ class AlertsInboxTable extends ConsumerWidget {
     }
 
     final notifier = ref.read(alertsQueryProvider.notifier);
+    ref.listen(alertsPageProvider(query), (_, next) {
+      // Only a finished load: while reloading, the value is still the previous one.
+      if (next case AsyncData(:final value, isLoading: false)
+          when value.items.isEmpty) {
+        notifier.leavePageIfPastEnd(value.total);
+      }
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

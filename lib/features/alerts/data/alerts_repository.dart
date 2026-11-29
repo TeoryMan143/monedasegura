@@ -37,7 +37,11 @@ class AlertsRepository {
       'ai_alert_transactions(is_primary, '
       'transactions(id, code, amount, currency_code, is_labeled))';
 
-  /// One page of the inbox, highest score first.
+  /// PostgREST error code when a page starts past the last row.
+  static const _rangeNotSatisfiable = 'PGRST103';
+
+  /// One page of the inbox, highest score first. A page past the end, because its alerts
+  /// were resolved meanwhile, comes back empty with the current total.
   Future<PageResult<AiAlert>> list(AlertsQuery query) async {
     try {
       // Filtering by the suggested type needs the embedded row to be required (`!inner`).
@@ -65,6 +69,13 @@ class AlertsRepository {
         ],
         total: response.count,
       );
+    } on PostgrestException catch (error) {
+      if (error.code != _rangeNotSatisfiable || query.page == 1) {
+        throw mapToFailure(error);
+      }
+      // The error does not carry the total in a stable field: the first page does.
+      final first = await list(query.copyWith(page: 1));
+      return PageResult(items: const [], total: first.total);
     } catch (error) {
       throw mapToFailure(error);
     }

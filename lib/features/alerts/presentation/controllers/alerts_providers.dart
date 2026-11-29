@@ -25,19 +25,40 @@ final alertsRepositoryProvider = Provider<AlertsRepository>(
   name: 'alertsRepositoryProvider',
 );
 
-/// One page of the inbox for [AlertsQuery] (HU-06). The screen watches
-/// `alertsQueryProvider` and passes its value here.
+/// Reloads the provider of [ref] when Realtime says that alerts changed: a new alert
+/// from the AI, or one that another analyst resolved (HU-16). With [onlyAlertId], only
+/// when that alert is among them. Features never open channels: they only listen to the
+/// service.
+void _reloadOnAlertChanges(Ref ref, {String? onlyAlertId}) {
+  final subscription = ref.watch(realtimeServiceProvider).alertsChanged.listen((
+    ids,
+  ) {
+    if (onlyAlertId == null || ids.contains(onlyAlertId)) ref.invalidateSelf();
+  });
+  ref.onDispose(subscription.cancel);
+}
+
+/// One page of the inbox for [AlertsQuery] (HU-06), reloaded on Realtime alert changes.
+/// The screen watches `alertsQueryProvider` and passes its value here, so a reload keeps
+/// the page, the filters and the sort.
 final alertsPageProvider = FutureProvider.autoDispose
     .family<PageResult<AiAlert>, AlertsQuery>(
-      (ref, query) => ref.watch(alertsRepositoryProvider).list(query),
+      (ref, query) {
+        _reloadOnAlertChanges(ref);
+        return ref.watch(alertsRepositoryProvider).list(query);
+      },
       retry: _noAutoRetry,
       name: 'alertsPageProvider',
     );
 
-/// The alert with its reasons and transactions, by alert ID (HU-07).
+/// The alert with its reasons and transactions, by alert ID (HU-07). Reloaded when
+/// Realtime reports a change of this alert, so A-05 shows that someone else resolved it.
 final alertDetailProvider = FutureProvider.autoDispose
     .family<AlertDetail, String>(
-      (ref, alertId) => ref.watch(alertsRepositoryProvider).getById(alertId),
+      (ref, alertId) {
+        _reloadOnAlertChanges(ref, onlyAlertId: alertId);
+        return ref.watch(alertsRepositoryProvider).getById(alertId);
+      },
       retry: _noAutoRetry,
       name: 'alertDetailProvider',
     );
@@ -69,10 +90,6 @@ final resolveAlertProvider =
 /// Reloads when Realtime reports alert changes: a new alert from the AI, or one that
 /// another analyst resolved. The feature only listens to the realtime service.
 final pendingAlertsCountProvider = FutureProvider.autoDispose<int>((ref) {
-  final subscription = ref
-      .watch(realtimeServiceProvider)
-      .alertsChanged
-      .listen((_) => ref.invalidateSelf());
-  ref.onDispose(subscription.cancel);
+  _reloadOnAlertChanges(ref);
   return ref.watch(alertsRepositoryProvider).countPending();
 }, name: 'pendingAlertsCountProvider');
