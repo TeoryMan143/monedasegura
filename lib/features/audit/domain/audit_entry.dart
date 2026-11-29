@@ -11,8 +11,8 @@ part 'audit_entry.g.dart';
 /// [oldValue] and [newValue] hold the whole row the triggers saved (`to_jsonb(old)` and
 /// `to_jsonb(new)`):
 /// - A label: `verdict`, `confidence` (a number), `severity` and `justification`. Its
-///   fraud types live in `label_fraud_types`, so only the changes of the session without
-///   a backend carry `fraud_types` (a list of codes).
+///   fraud types live in `label_fraud_types`, so only the fake `audit_log` without a
+///   backend carries `fraud_types` (a list of codes).
 /// - An alert: `code`, `status` and `final_type_id`, which the repository turns into
 ///   `final_type` (a fraud type code).
 ///
@@ -33,9 +33,6 @@ abstract class AuditEntry with _$AuditEntry {
     /// Null when the label was created.
     Map<String, dynamic>? oldValue,
     Map<String, dynamic>? newValue,
-
-    /// True for a change made in this session that the database does not have yet.
-    @JsonKey(includeFromJson: false) @Default(false) bool fromSession,
   }) = _AuditEntry;
 
   const AuditEntry._();

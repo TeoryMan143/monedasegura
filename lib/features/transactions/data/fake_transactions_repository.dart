@@ -6,7 +6,7 @@ import '../../../core/domain/label_status.dart';
 import '../../../core/domain/page_result.dart';
 import '../../../core/domain/transaction_type.dart';
 import '../../../core/domain/verdict.dart';
-import '../../../core/local_writes/local_writes_store.dart';
+import '../../../core/fake_backend/fake_labels.dart';
 import '../domain/transaction_country.dart';
 import '../domain/transaction_row.dart';
 import '../domain/transactions_query.dart';
@@ -16,10 +16,10 @@ import 'transactions_repository.dart';
 /// this is the only place where a list is filtered in memory. Like the view, its rows
 /// have no country until [countries] gives it.
 class FakeTransactionsRepository implements TransactionsRepository {
-  FakeTransactionsRepository(this._localWrites, {List<TransactionRow>? rows})
+  FakeTransactionsRepository(this._labels, {List<TransactionRow>? rows})
     : _rows = rows ?? _prototypeRows;
 
-  final LocalWritesStore _localWrites;
+  final FakeLabels _labels;
   final List<TransactionRow> _rows;
 
   @override
@@ -55,9 +55,18 @@ class FakeTransactionsRepository implements TransactionsRepository {
         .length;
   }
 
-  /// The rows with the labels saved in this session, so the label filter and the
-  /// unlabeled count see them as the table does.
-  List<TransactionRow> _currentRows() => withLocalLabels(_rows, _localWrites);
+  /// The rows with the labels saved in [_labels], as the view joins `labels`, so the
+  /// label filter and the unlabeled count see them as the table does.
+  List<TransactionRow> _currentRows() => [
+    for (final row in _rows)
+      switch (_labels.labelFor(row.id)) {
+        final label? => row.copyWith(
+          isLabeled: true,
+          verdict: label.values.verdict,
+        ),
+        null => row,
+      },
+  ];
 
   static bool _matches(
     TransactionRow row,

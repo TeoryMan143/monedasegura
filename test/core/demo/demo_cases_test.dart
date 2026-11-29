@@ -3,8 +3,8 @@ import 'package:monedasegura/core/demo/demo_cases.dart';
 import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/verdict.dart';
 import 'package:monedasegura/core/errors/failure.dart';
-import 'package:monedasegura/core/local_writes/local_writes_models.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels_models.dart';
 
 const notFraud = LabelValues(
   verdict: Verdict.notFraud,
@@ -13,11 +13,11 @@ const notFraud = LabelValues(
 );
 
 void main() {
-  final store = LocalWritesStore(delay: Duration.zero);
+  final labels = FakeLabels(delay: Duration.zero);
 
-  test('the default store fails only on the demo transaction', () async {
+  test('the default fake labels fail only on the demo transaction', () async {
     await expectLater(
-      store.saveLabel(
+      labels.saveLabel(
         transactionId: DemoCases.failingTransactionId,
         values: notFraud,
         analystId: 'a1',
@@ -34,14 +34,14 @@ void main() {
         DemoCases.structuringTransactionIds,
         isNot(contains(DemoCases.failingTransactionId)),
       );
-      await store.saveLabels(
+      await labels.saveLabels(
         transactionIds: DemoCases.structuringTransactionIds,
         values: notFraud,
         analystId: 'a1',
         analystName: 'Analista a1',
       );
       expect(
-        DemoCases.structuringTransactionIds.map(store.labelFor),
+        DemoCases.structuringTransactionIds.map(labels.labelFor),
         everyElement(isNotNull),
       );
     },

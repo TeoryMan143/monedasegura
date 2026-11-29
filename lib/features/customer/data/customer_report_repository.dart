@@ -8,8 +8,7 @@ import '../../../core/domain/currency.dart';
 import '../../../core/domain/fraud_type.dart';
 import '../../../core/domain/verdict.dart';
 import '../../../core/errors/failure_mapper.dart';
-import '../../../core/local_writes/local_writes_provider.dart';
-import '../../../core/local_writes/local_writes_store.dart';
+import '../../../core/fake_backend/fake_labels.dart';
 import '../../../core/supabase/supabase_client_provider.dart';
 import '../domain/customer_report.dart';
 import '../domain/date_range.dart';
@@ -22,10 +21,9 @@ const reportHistoryLimit = 20;
 /// Reads the customer report (C-08…C-12, HU-09): the profile, the products of «Cuentas»
 /// and the latest labels and alerts in the range.
 class CustomerReportRepository {
-  CustomerReportRepository(this._client, this._localWrites);
+  CustomerReportRepository(this._client);
 
   final SupabaseClient _client;
-  final LocalWritesStore _localWrites;
 
   Future<CustomerProfile> fetchProfile(String customerId) async {
     try {
@@ -83,23 +81,18 @@ class CustomerReportRepository {
     }
   }
 
-  /// The latest labeled transactions and AI alerts of the customer in [range]. Labels
-  /// saved in this session show over the database's.
+  /// The latest labeled transactions and AI alerts of the customer in [range].
   Future<CustomerHistory> fetchHistory(
     String customerId,
     DateRange range,
   ) async {
     try {
-      final local = _localWrites.labeledTransactionIds.toList();
-      final labeled = local.isEmpty
-          ? 'label_id.not.is.null'
-          : 'label_id.not.is.null,id.in.(${local.join(',')})';
       final results = await Future.wait<List<Map<String, dynamic>>>([
         _client
             .from('v_transactions_list')
             .select('id, code, occurred_at, verdict, labeled_by, labeled_at')
             .eq('customer_id', customerId)
-            .or(labeled)
+            .not('label_id', 'is', null)
             .gte('occurred_at', range.start.toUtc().toIso8601String())
             .lt('occurred_at', range.end.toUtc().toIso8601String())
             .order('occurred_at', ascending: false)
@@ -130,11 +123,11 @@ class CustomerReportRepository {
           row['id'] as String: row['full_name'] as String,
       };
       return CustomerHistory(
-        labels: withLocalHistory([
+        labels: [
           for (final row in results[0])
-            if (row['verdict'] != null || local.contains(row['id']))
+            if (row['verdict'] != null)
               labelItemFromRow(row, analystName: names[row['labeled_by']]),
-        ], _localWrites),
+        ],
         alerts: [for (final row in results[1]) alertItemFromRow(row)],
       );
     } catch (error) {
@@ -142,22 +135,6 @@ class CustomerReportRepository {
     }
   }
 }
-
-/// [items] with the verdict, analyst and date of the labels saved in this session.
-List<LabelHistoryItem> withLocalHistory(
-  List<LabelHistoryItem> items,
-  LocalWritesStore localWrites,
-) => [
-  for (final item in items)
-    switch (localWrites.labelFor(item.transactionId)) {
-      final local? => item.copyWith(
-        verdict: local.values.verdict,
-        analystName: local.analystName,
-        labeledAt: local.updatedAt,
-      ),
-      null => item,
-    },
-];
 
 CustomerProfile profileFromRow(Map<String, dynamic> row) {
   final income = row['declared_income'] as num?;
@@ -229,8 +206,7 @@ ReportDevice deviceFromRow(Map<String, dynamic> row) {
   );
 }
 
-/// A row of `v_transactions_list`. A transaction labeled only in this session has no
-/// verdict in the database yet: [withLocalHistory] fills it.
+/// A row of `v_transactions_list`.
 LabelHistoryItem labelItemFromRow(
   Map<String, dynamic> row, {
   String? analystName,
@@ -265,14 +241,9 @@ String? _embedded(
 
 /// The report repository of the app. With `--dart-define=USE_FAKE_DATA=true` (no
 /// backend) it is [FakeCustomerReportRepository].
-final customerReportRepositoryProvider = Provider<CustomerReportRepository>((
-  ref,
-) {
-  final localWrites = ref.watch(localWritesStoreProvider);
-  return Env.useFakeData
-      ? FakeCustomerReportRepository(localWrites)
-      : CustomerReportRepository(
-          ref.watch(supabaseClientProvider),
-          localWrites,
-        );
-}, name: 'customerReportRepositoryProvider');
+final customerReportRepositoryProvider = Provider<CustomerReportRepository>(
+  (ref) => Env.useFakeData
+      ? FakeCustomerReportRepository(ref.watch(fakeLabelsProvider))
+      : CustomerReportRepository(ref.watch(supabaseClientProvider)),
+  name: 'customerReportRepositoryProvider',
+);

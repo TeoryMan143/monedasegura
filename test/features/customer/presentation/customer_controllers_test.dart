@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/features/customer/data/customer_repository.dart';
 import 'package:monedasegura/features/customer/data/fake_customer_repository.dart';
@@ -22,7 +22,7 @@ void main() {
       overrides: [
         realtimeServiceProvider.overrideWithValue(fakeRealtime()),
         customerRepositoryProvider.overrideWithValue(
-          FakeCustomerRepository(LocalWritesStore()),
+          FakeCustomerRepository(FakeLabels()),
         ),
       ],
     );

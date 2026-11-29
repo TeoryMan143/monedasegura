@@ -1,19 +1,19 @@
 import '../../../core/domain/audit_action.dart';
 import '../../../core/domain/catalog_models.dart';
-import '../../../core/local_writes/local_writes_models.dart' as local;
-import '../../../core/local_writes/local_writes_store.dart';
+import '../../../core/fake_backend/fake_labels.dart';
+import '../../../core/fake_backend/fake_labels_models.dart';
 import '../domain/audit_entry.dart';
 import '../domain/label_history.dart';
 import 'audit_repository.dart';
 
 /// [AuditRepository] without a backend: TX-48219 of `FakeLabelingRepository` was
-/// labeled, edited and its alert AL-1042 confirmed. The other transactions only show
-/// the changes of the session. Dates are relative to [now].
+/// labeled, edited and its alert AL-1042 confirmed. The changes saved in [FakeLabels] are
+/// its `audit_log` rows. Dates are relative to [now].
 class FakeAuditRepository implements AuditRepository {
-  FakeAuditRepository(this._localWrites, {DateTime? now})
+  FakeAuditRepository(this._labels, {DateTime? now})
     : _now = now ?? DateTime.now();
 
-  final LocalWritesStore _localWrites;
+  final FakeLabels _labels;
   final DateTime _now;
 
   static const historyTransactionId = 48219;
@@ -31,8 +31,8 @@ class FakeAuditRepository implements AuditRepository {
     return LabelHistory(
       entries: newestFirst([
         if (isHistory) ..._history(),
-        for (final entry in _localWrites.auditFor(transactionId))
-          fromSessionEntry(entry),
+        for (final entry in _labels.auditFor(transactionId))
+          auditEntryFromFake(entry),
       ]),
       alerts: [
         if (isHistory)
@@ -91,13 +91,12 @@ class FakeAuditRepository implements AuditRepository {
   }
 }
 
-/// A change of the [LocalWritesStore] in the shape of the database ones.
-AuditEntry fromSessionEntry(local.AuditEntry entry) => AuditEntry(
+/// A row of the fake `audit_log` in the shape of the database ones.
+AuditEntry auditEntryFromFake(FakeAuditEntry entry) => AuditEntry(
   action: entry.action,
   analystId: entry.analystId,
   analystName: entry.analystName,
   createdAt: entry.createdAt,
   oldValue: entry.oldValue,
   newValue: entry.newValue,
-  fromSession: true,
 );

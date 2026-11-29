@@ -38,7 +38,6 @@ void main() {
     expect(entry.analystName, 'Juan Camilo Borrero');
     expect(entry.createdAt, DateTime.utc(2026, 5, 20, 11, 33, 6, 411, 883));
     expect(entry.isAlert, isFalse);
-    expect(entry.fromSession, isFalse);
   });
 
   test('an edit lists only the fields that changed, with Spanish labels', () {

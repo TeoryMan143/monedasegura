@@ -5,7 +5,7 @@ import '../../../core/catalogs/catalog_providers.dart';
 import '../../../core/config/env.dart';
 import '../../../core/domain/catalog_models.dart';
 import '../../../core/errors/failure_mapper.dart';
-import '../../../core/local_writes/local_writes_provider.dart';
+import '../../../core/fake_backend/fake_labels.dart';
 import '../../../core/supabase/supabase_client_provider.dart';
 import '../domain/audit_entry.dart';
 import '../domain/label_history.dart';
@@ -101,7 +101,7 @@ Map<String, dynamic> withFinalTypeCode(
 /// backend) it is [FakeAuditRepository].
 final auditRepositoryProvider = Provider<AuditRepository>(
   (ref) => Env.useFakeData
-      ? FakeAuditRepository(ref.watch(localWritesStoreProvider))
+      ? FakeAuditRepository(ref.watch(fakeLabelsProvider))
       : AuditRepository(
           ref.watch(supabaseClientProvider),
           fraudTypes: () => ref.read(fraudTypesProvider.future),

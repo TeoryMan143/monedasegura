@@ -19,8 +19,7 @@ mixin _$AuditEntry {
 /// The `audit_log` id, which orders the changes saved at the same moment.
  int? get id;@JsonKey(fromJson: AuditAction.fromDb) AuditAction get action; String get analystId;/// From the embedded `analyst:analysts(full_name)`.
 @JsonKey(readValue: _readAnalystName) String get analystName; DateTime get createdAt;/// Null when the label was created.
- Map<String, dynamic>? get oldValue; Map<String, dynamic>? get newValue;/// True for a change made in this session that the database does not have yet.
-@JsonKey(includeFromJson: false) bool get fromSession;
+ Map<String, dynamic>? get oldValue; Map<String, dynamic>? get newValue;
 /// Create a copy of AuditEntry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -32,20 +31,20 @@ $AuditEntryCopyWith<AuditEntry> get copyWith => _$AuditEntryCopyWithImpl<AuditEn
 @override
 bool operator ==(Object other) {
   final _this = this as AuditEntry;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuditEntry&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.action, _this.action) || other.action == _this.action)&&(identical(other.analystId, _this.analystId) || other.analystId == _this.analystId)&&(identical(other.analystName, _this.analystName) || other.analystName == _this.analystName)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.oldValue, _this.oldValue)&&const DeepCollectionEquality().equals(other.newValue, _this.newValue)&&(identical(other.fromSession, _this.fromSession) || other.fromSession == _this.fromSession));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuditEntry&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.action, _this.action) || other.action == _this.action)&&(identical(other.analystId, _this.analystId) || other.analystId == _this.analystId)&&(identical(other.analystName, _this.analystName) || other.analystName == _this.analystName)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.oldValue, _this.oldValue)&&const DeepCollectionEquality().equals(other.newValue, _this.newValue));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AuditEntry;
-  return Object.hash(runtimeType,_this.id,_this.action,_this.analystId,_this.analystName,_this.createdAt,const DeepCollectionEquality().hash(_this.oldValue),const DeepCollectionEquality().hash(_this.newValue),_this.fromSession);
+  return Object.hash(runtimeType,_this.id,_this.action,_this.analystId,_this.analystName,_this.createdAt,const DeepCollectionEquality().hash(_this.oldValue),const DeepCollectionEquality().hash(_this.newValue));
 }
 
 @override
 String toString() {
   final _this = this as AuditEntry;
-  return 'AuditEntry(id: ${_this.id}, action: ${_this.action}, analystId: ${_this.analystId}, analystName: ${_this.analystName}, createdAt: ${_this.createdAt}, oldValue: ${_this.oldValue}, newValue: ${_this.newValue}, fromSession: ${_this.fromSession})';
+  return 'AuditEntry(id: ${_this.id}, action: ${_this.action}, analystId: ${_this.analystId}, analystName: ${_this.analystName}, createdAt: ${_this.createdAt}, oldValue: ${_this.oldValue}, newValue: ${_this.newValue})';
 }
 
 
@@ -56,7 +55,7 @@ abstract mixin class $AuditEntryCopyWith<$Res>  {
   factory $AuditEntryCopyWith(AuditEntry value, $Res Function(AuditEntry) _then) = _$AuditEntryCopyWithImpl;
 @useResult
 $Res call({
- int? id,@JsonKey(fromJson: AuditAction.fromDb) AuditAction action, String analystId,@JsonKey(readValue: _readAnalystName) String analystName, DateTime createdAt, Map<String, dynamic>? oldValue, Map<String, dynamic>? newValue,@JsonKey(includeFromJson: false) bool fromSession
+ int? id,@JsonKey(fromJson: AuditAction.fromDb) AuditAction action, String analystId,@JsonKey(readValue: _readAnalystName) String analystName, DateTime createdAt, Map<String, dynamic>? oldValue, Map<String, dynamic>? newValue
 });
 
 
@@ -73,7 +72,7 @@ class _$AuditEntryCopyWithImpl<$Res>
 
 /// Create a copy of AuditEntry
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? action = null,Object? analystId = null,Object? analystName = null,Object? createdAt = null,Object? oldValue = freezed,Object? newValue = freezed,Object? fromSession = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? action = null,Object? analystId = null,Object? analystName = null,Object? createdAt = null,Object? oldValue = freezed,Object? newValue = freezed,}) {
   return _then(AuditEntry(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,action: null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
@@ -82,8 +81,7 @@ as String,analystName: null == analystName ? _self.analystName : analystName // 
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,oldValue: freezed == oldValue ? _self.oldValue : oldValue // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>?,newValue: freezed == newValue ? _self.newValue : newValue // ignore: cast_nullable_to_non_nullable
-as Map<String, dynamic>?,fromSession: null == fromSession ? _self.fromSession : fromSession // ignore: cast_nullable_to_non_nullable
-as bool,
+as Map<String, dynamic>?,
   ));
 }
 
@@ -168,10 +166,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? id, @JsonKey(fromJson: AuditAction.fromDb)  AuditAction action,  String analystId, @JsonKey(readValue: _readAnalystName)  String analystName,  DateTime createdAt,  Map<String, dynamic>? oldValue,  Map<String, dynamic>? newValue, @JsonKey(includeFromJson: false)  bool fromSession)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? id, @JsonKey(fromJson: AuditAction.fromDb)  AuditAction action,  String analystId, @JsonKey(readValue: _readAnalystName)  String analystName,  DateTime createdAt,  Map<String, dynamic>? oldValue,  Map<String, dynamic>? newValue)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AuditEntry() when $default != null:
-return $default(_that.id,_that.action,_that.analystId,_that.analystName,_that.createdAt,_that.oldValue,_that.newValue,_that.fromSession);case _:
+return $default(_that.id,_that.action,_that.analystId,_that.analystName,_that.createdAt,_that.oldValue,_that.newValue);case _:
   return orElse();
 
 }
@@ -189,10 +187,10 @@ return $default(_that.id,_that.action,_that.analystId,_that.analystName,_that.cr
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? id, @JsonKey(fromJson: AuditAction.fromDb)  AuditAction action,  String analystId, @JsonKey(readValue: _readAnalystName)  String analystName,  DateTime createdAt,  Map<String, dynamic>? oldValue,  Map<String, dynamic>? newValue, @JsonKey(includeFromJson: false)  bool fromSession)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? id, @JsonKey(fromJson: AuditAction.fromDb)  AuditAction action,  String analystId, @JsonKey(readValue: _readAnalystName)  String analystName,  DateTime createdAt,  Map<String, dynamic>? oldValue,  Map<String, dynamic>? newValue)  $default,) {final _that = this;
 switch (_that) {
 case _AuditEntry():
-return $default(_that.id,_that.action,_that.analystId,_that.analystName,_that.createdAt,_that.oldValue,_that.newValue,_that.fromSession);case _:
+return $default(_that.id,_that.action,_that.analystId,_that.analystName,_that.createdAt,_that.oldValue,_that.newValue);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -209,10 +207,10 @@ return $default(_that.id,_that.action,_that.analystId,_that.analystName,_that.cr
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? id, @JsonKey(fromJson: AuditAction.fromDb)  AuditAction action,  String analystId, @JsonKey(readValue: _readAnalystName)  String analystName,  DateTime createdAt,  Map<String, dynamic>? oldValue,  Map<String, dynamic>? newValue, @JsonKey(includeFromJson: false)  bool fromSession)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? id, @JsonKey(fromJson: AuditAction.fromDb)  AuditAction action,  String analystId, @JsonKey(readValue: _readAnalystName)  String analystName,  DateTime createdAt,  Map<String, dynamic>? oldValue,  Map<String, dynamic>? newValue)?  $default,) {final _that = this;
 switch (_that) {
 case _AuditEntry() when $default != null:
-return $default(_that.id,_that.action,_that.analystId,_that.analystName,_that.createdAt,_that.oldValue,_that.newValue,_that.fromSession);case _:
+return $default(_that.id,_that.action,_that.analystId,_that.analystName,_that.createdAt,_that.oldValue,_that.newValue);case _:
   return null;
 
 }
@@ -224,7 +222,7 @@ return $default(_that.id,_that.action,_that.analystId,_that.analystName,_that.cr
 
 @JsonSerializable(fieldRename: FieldRename.snake)
 class _AuditEntry extends AuditEntry {
-  const _AuditEntry({this.id, @JsonKey(fromJson: AuditAction.fromDb) required this.action, required this.analystId, @JsonKey(readValue: _readAnalystName) required this.analystName, required this.createdAt,  Map<String, dynamic>? oldValue,  Map<String, dynamic>? newValue, @JsonKey(includeFromJson: false) this.fromSession = false}): _oldValue = oldValue,_newValue = newValue,super._();
+  const _AuditEntry({this.id, @JsonKey(fromJson: AuditAction.fromDb) required this.action, required this.analystId, @JsonKey(readValue: _readAnalystName) required this.analystName, required this.createdAt,  Map<String, dynamic>? oldValue,  Map<String, dynamic>? newValue}): _oldValue = oldValue,_newValue = newValue,super._();
   factory _AuditEntry.fromJson(Map<String, dynamic> json) => _$AuditEntryFromJson(json);
 
 /// The `audit_log` id, which orders the changes saved at the same moment.
@@ -254,8 +252,6 @@ class _AuditEntry extends AuditEntry {
   return EqualUnmodifiableMapView(value);
 }
 
-/// True for a change made in this session that the database does not have yet.
-@override@JsonKey(includeFromJson: false) final  bool fromSession;
 
 /// Create a copy of AuditEntry
 /// with the given fields replaced by the non-null parameter values.
@@ -267,18 +263,18 @@ _$AuditEntryCopyWith<_AuditEntry> get copyWith => __$AuditEntryCopyWithImpl<_Aud
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuditEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.action, action) || other.action == action)&&(identical(other.analystId, analystId) || other.analystId == analystId)&&(identical(other.analystName, analystName) || other.analystName == analystName)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.oldValue, _oldValue)&&const DeepCollectionEquality().equals(other.newValue, _newValue)&&(identical(other.fromSession, fromSession) || other.fromSession == fromSession));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuditEntry&&(identical(other.id, id) || other.id == id)&&(identical(other.action, action) || other.action == action)&&(identical(other.analystId, analystId) || other.analystId == analystId)&&(identical(other.analystName, analystName) || other.analystName == analystName)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.oldValue, _oldValue)&&const DeepCollectionEquality().equals(other.newValue, _newValue));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,action,analystId,analystName,createdAt,const DeepCollectionEquality().hash(_oldValue),const DeepCollectionEquality().hash(_newValue),fromSession);
+    return Object.hash(runtimeType,id,action,analystId,analystName,createdAt,const DeepCollectionEquality().hash(_oldValue),const DeepCollectionEquality().hash(_newValue));
 }
 
 @override
 String toString() {
-    return 'AuditEntry(id: $id, action: $action, analystId: $analystId, analystName: $analystName, createdAt: $createdAt, oldValue: $oldValue, newValue: $newValue, fromSession: $fromSession)';
+    return 'AuditEntry(id: $id, action: $action, analystId: $analystId, analystName: $analystName, createdAt: $createdAt, oldValue: $oldValue, newValue: $newValue)';
 }
 
 
@@ -289,7 +285,7 @@ abstract mixin class _$AuditEntryCopyWith<$Res> implements $AuditEntryCopyWith<$
   factory _$AuditEntryCopyWith(_AuditEntry value, $Res Function(_AuditEntry) _then) = __$AuditEntryCopyWithImpl;
 @override @useResult
 $Res call({
- int? id,@JsonKey(fromJson: AuditAction.fromDb) AuditAction action, String analystId,@JsonKey(readValue: _readAnalystName) String analystName, DateTime createdAt, Map<String, dynamic>? oldValue, Map<String, dynamic>? newValue,@JsonKey(includeFromJson: false) bool fromSession
+ int? id,@JsonKey(fromJson: AuditAction.fromDb) AuditAction action, String analystId,@JsonKey(readValue: _readAnalystName) String analystName, DateTime createdAt, Map<String, dynamic>? oldValue, Map<String, dynamic>? newValue
 });
 
 
@@ -306,7 +302,7 @@ class __$AuditEntryCopyWithImpl<$Res>
 
 /// Create a copy of AuditEntry
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? action = null,Object? analystId = null,Object? analystName = null,Object? createdAt = null,Object? oldValue = freezed,Object? newValue = freezed,Object? fromSession = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? action = null,Object? analystId = null,Object? analystName = null,Object? createdAt = null,Object? oldValue = freezed,Object? newValue = freezed,}) {
   return _then(_AuditEntry(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,action: null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
@@ -315,8 +311,7 @@ as String,analystName: null == analystName ? _self.analystName : analystName // 
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,oldValue: freezed == oldValue ? _self._oldValue : oldValue // ignore: cast_nullable_to_non_nullable
 as Map<String, dynamic>?,newValue: freezed == newValue ? _self._newValue : newValue // ignore: cast_nullable_to_non_nullable
-as Map<String, dynamic>?,fromSession: null == fromSession ? _self.fromSession : fromSession // ignore: cast_nullable_to_non_nullable
-as bool,
+as Map<String, dynamic>?,
   ));
 }
 

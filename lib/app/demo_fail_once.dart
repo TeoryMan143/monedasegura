@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import '../core/config/env.dart';
 import '../core/domain/page_result.dart';
 import '../core/errors/failure.dart';
-import '../core/local_writes/local_writes_provider.dart';
 import '../core/supabase/supabase_client_provider.dart';
 import '../features/alerts/data/alerts_repository.dart';
 import '../features/alerts/domain/ai_alert.dart';
@@ -32,10 +31,7 @@ List<Override> demoFailOnceOverrides() {
   return [
     alertsRepositoryProvider.overrideWith(
       (ref) => _FailOnceAlertsRepository(
-        AlertsRepository(
-          ref.watch(supabaseClientProvider),
-          ref.watch(localWritesStoreProvider),
-        ),
+        AlertsRepository(ref.watch(supabaseClientProvider)),
       ),
     ),
     statisticsRepositoryProvider.overrideWith(

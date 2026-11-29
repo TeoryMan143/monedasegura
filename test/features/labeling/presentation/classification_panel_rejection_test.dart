@@ -7,7 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
 import 'package:monedasegura/core/errors/failure.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/features/auth/domain/analyst.dart';
 import 'package:monedasegura/features/auth/presentation/controllers/session_controller.dart';
@@ -30,7 +30,7 @@ class _SignedIn extends SessionController {
 /// Reads like the prototype but the database rejects every save with [key].
 class _RejectingRepository extends FakeLabelingRepository {
   _RejectingRepository(this.key)
-    : super(LocalLabelWriter(LocalWritesStore(delay: Duration.zero)));
+    : super(FakeLabelWriter(FakeLabels(delay: Duration.zero)));
 
   final String key;
 

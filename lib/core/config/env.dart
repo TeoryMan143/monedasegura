@@ -22,12 +22,6 @@ abstract final class Env {
   /// show the error state and «Reintentar». Run with `--dart-define=DEMO_FAIL_ONCE=true`.
   static const demoFailOnce = bool.fromEnvironment('DEMO_FAIL_ONCE');
 
-  /// Labels saved in memory instead of the database, to compare with the prototype:
-  /// they are lost when the app closes. Only in this mode the failing demo case (E-03)
-  /// is simulated. Run with `--dart-define=USE_LOCAL_WRITES=true`. `USE_FAKE_DATA`
-  /// always saves in memory.
-  static const useLocalWrites = bool.fromEnvironment('USE_LOCAL_WRITES');
-
   /// Names of the required values that were not provided at build time.
   static List<String> get missingKeys => [
     if (supabaseUrl.isEmpty) 'SUPABASE_URL',

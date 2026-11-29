@@ -14,19 +14,22 @@ import 'labeling_repository.dart';
 
 /// [LabelingRepository] without a backend: the transactions of «Ana María Rojas», the
 /// customer of `FakeCustomerRepository`, so the panel opens on any row of its A-02.
-/// Labels go to the same [LabelWriter] as in the app.
+/// Labels go to [FakeLabelWriter], and a saved one shows over the prototype's.
 class FakeLabelingRepository implements LabelingRepository {
   FakeLabelingRepository(this._writer, {DateTime? now})
     : _now = now ?? DateTime.now();
 
-  final LabelWriter _writer;
+  final FakeLabelWriter _writer;
   final DateTime _now;
 
   @override
   Future<ClassificationTarget> fetchTarget(int transactionId) async {
     final target = _targets(_now)[transactionId];
     if (target == null) throw const Failure.notFound();
-    return withPendingLabel(target, _writer);
+    return switch (_writer.labelFor(transactionId)) {
+      final saved? => target.copyWith(label: saved),
+      null => target,
+    };
   }
 
   @override

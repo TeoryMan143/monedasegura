@@ -5,7 +5,7 @@ import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/severity.dart';
 import 'package:monedasegura/core/domain/verdict.dart';
 import 'package:monedasegura/core/errors/failure.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
 import 'package:monedasegura/core/ui/save_status.dart';
 import 'package:monedasegura/features/auth/domain/analyst.dart';
 import 'package:monedasegura/features/auth/presentation/controllers/session_controller.dart';
@@ -40,7 +40,7 @@ const _structuring = LabelForm(
 
 void main() {
   const scope = SelectionScope.transactions;
-  late LocalWritesStore store;
+  late FakeLabels store;
   late ProviderContainer container;
   final provider = bulkLabelProvider(scope);
   final selectionProvider = selectedTransactionsProvider(scope);
@@ -49,7 +49,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         labelingRepositoryProvider.overrideWithValue(
-          FakeLabelingRepository(LocalLabelWriter(store)),
+          FakeLabelingRepository(FakeLabelWriter(store)),
         ),
         sessionProvider.overrideWith(signedIn ? _SignedIn.new : _SignedOut.new),
       ],
@@ -64,10 +64,7 @@ void main() {
   }
 
   setUp(() {
-    store = LocalWritesStore(
-      delay: Duration.zero,
-      failingTransactionIds: const {99},
-    );
+    store = FakeLabels(delay: Duration.zero, failingTransactionIds: const {99});
     container = createContainer();
   });
 

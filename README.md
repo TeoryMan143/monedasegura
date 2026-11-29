@@ -108,7 +108,7 @@ test/              mirrors lib/
 - [x] Catalog repository and providers (`core/catalogs`)
 - [x] Money and date formatting (`core/formatting`)
 - [ ] Realtime service on Supabase Realtime channels (`core/realtime`; today a simulated service)
-- [ ] Remove the in-memory prototype writes (`core/local_writes`): labels and alert
+- [x] Remove the in-memory prototype writes (`core/local_writes`): labels and alert
       resolutions saved through `label_transactions` / `resolve_alert`
 
 ### Database

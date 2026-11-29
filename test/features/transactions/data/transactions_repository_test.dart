@@ -5,14 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
 import 'package:monedasegura/core/domain/account_type.dart';
 import 'package:monedasegura/core/domain/catalog_models.dart';
-import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/country.dart';
 import 'package:monedasegura/core/domain/label_status.dart';
 import 'package:monedasegura/core/domain/page_result.dart';
-import 'package:monedasegura/core/domain/verdict.dart';
 import 'package:monedasegura/core/errors/failure.dart';
-import 'package:monedasegura/core/local_writes/local_writes_models.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
 import 'package:monedasegura/features/transactions/data/transactions_repository.dart';
 import 'package:monedasegura/features/transactions/domain/transaction_row.dart';
 import 'package:monedasegura/features/transactions/domain/transactions_query.dart';
@@ -42,7 +38,6 @@ void main() {
   // query of the SDK without leaving the machine.
   late HttpServer server;
   late SupabaseClient client;
-  late LocalWritesStore localWrites;
   late TransactionsRepository repository;
   late List<CatalogCountry> countries;
   late Uri? request;
@@ -76,8 +71,7 @@ void main() {
       'test-key',
       authOptions: const AuthClientOptions(autoRefreshToken: false),
     );
-    localWrites = LocalWritesStore();
-    repository = TransactionsRepository(client, localWrites);
+    repository = TransactionsRepository(client);
   });
 
   tearDown(() async {
@@ -233,46 +227,15 @@ void main() {
     expect(page.items.single.accountLast4, '4417');
   });
 
-  test(
-    'the label filter counts labels saved in this session as labeled',
-    () async {
-      localWrites = LocalWritesStore(delay: Duration.zero);
-      repository = TransactionsRepository(client, localWrites);
-      await localWrites.saveLabels(
-        transactionIds: {48219, 48220},
-        values: const LabelValues(
-          verdict: Verdict.notFraud,
-          confidence: ConfidenceLevel.high,
-        ),
-        analystId: 'analyst-1',
-        analystName: 'Analista',
-      );
+  // Labels are in the database, so the label filter is only its column.
+  test('the label filter reads is_labeled alone', () async {
+    await fetch(const TransactionsQuery(labelStatus: LabelStatus.unlabeled));
+    expect(params()['is_labeled'], 'eq.false');
+    expect(params().containsKey('id'), isFalse);
 
-      await fetch(const TransactionsQuery(labelStatus: LabelStatus.unlabeled));
-      expect(params()['is_labeled'], 'eq.false');
-      expect(params()['id'], 'not.in.(48219,48220)');
-
-      await fetch(const TransactionsQuery(labelStatus: LabelStatus.labeled));
-      expect(params()['is_labeled'], isNull);
-      expect(params()['or'], '(is_labeled.eq.true,id.in.(48219,48220))');
-    },
-  );
-
-  test('a label saved in this session replaces the one of the view', () async {
-    await localWrites.saveLabel(
-      transactionId: 48219,
-      values: const LabelValues(
-        verdict: Verdict.notFraud,
-        confidence: ConfidenceLevel.high,
-      ),
-      analystId: 'analyst-1',
-      analystName: 'Analista',
-    );
-
-    final page = await fetch(const TransactionsQuery());
-
-    expect(page.items.single.labelStatus, LabelStatus.labeled);
-    expect(page.items.single.verdict, Verdict.notFraud);
+    await fetch(const TransactionsQuery(labelStatus: LabelStatus.labeled));
+    expect(params()['is_labeled'], 'eq.true');
+    expect(params().containsKey('or'), isFalse);
   });
 
   test('the row carries the type of its account', () async {

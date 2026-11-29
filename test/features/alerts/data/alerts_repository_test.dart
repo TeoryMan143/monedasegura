@@ -6,10 +6,7 @@ import 'package:monedasegura/core/domain/alert_status.dart';
 import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/severity.dart';
-import 'package:monedasegura/core/domain/verdict.dart';
 import 'package:monedasegura/core/errors/failure.dart';
-import 'package:monedasegura/core/local_writes/local_writes_models.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
 import 'package:monedasegura/features/alerts/data/alerts_repository.dart';
 import 'package:monedasegura/features/alerts/domain/alerts_query.dart';
 import 'package:monedasegura/features/alerts/domain/resolve_alert_input.dart';
@@ -63,7 +60,6 @@ void main() {
   // query of the SDK without leaving the machine.
   late HttpServer server;
   late SupabaseClient client;
-  late LocalWritesStore localWrites;
   late AlertsRepository repository;
   late Uri? request;
   late Map<String, String> requestHeaders;
@@ -100,8 +96,7 @@ void main() {
       'test-key',
       authOptions: const AuthClientOptions(autoRefreshToken: false),
     );
-    localWrites = LocalWritesStore(delay: Duration.zero);
-    repository = AlertsRepository(client, localWrites);
+    repository = AlertsRepository(client);
   });
 
   tearDown(() async {
@@ -112,19 +107,6 @@ void main() {
   Map<String, String> params() => request!.queryParameters;
 
   List<String> allOf(String name) => request!.queryParametersAll[name] ?? [];
-
-  Future<void> resolveInSession(String alertId, AlertStatus resolution) =>
-      localWrites.resolveAlert(
-        alertId: alertId,
-        status: resolution,
-        transactionIds: const [],
-        values: const LabelValues(
-          verdict: Verdict.fraud,
-          confidence: ConfidenceLevel.high,
-        ),
-        analystId: 'an1',
-        analystName: 'Laura Gómez',
-      );
 
   group('list', () {
     test(
@@ -177,37 +159,13 @@ void main() {
       expect(params()['status'], 'eq.rejected');
     });
 
-    test('alerts resolved in the session leave the pending inbox', () async {
-      await resolveInSession('a1', AlertStatus.confirmed);
-      await resolveInSession('a2', AlertStatus.rejected);
-
+    // The status comes only from the database: nothing is resolved in memory.
+    test('the pending inbox filters by status alone', () async {
       await repository.list(const AlertsQuery());
 
       expect(params()['status'], 'eq.pending');
-      expect(params()['id'], 'not.in.(a1,a2)');
-    });
-
-    test('alerts resolved in the session join their new status', () async {
-      await resolveInSession('a1', AlertStatus.confirmed);
-      await resolveInSession('a2', AlertStatus.rejected);
-
-      await repository.list(const AlertsQuery(status: AlertStatus.confirmed));
-
-      expect(allOf('or'), ['(status.eq.confirmed,id.in.(a1))']);
-      expect(params().containsKey('status'), isFalse);
-    });
-
-    test('shows the status of the session over the pending one', () async {
-      await resolveInSession('a1', AlertStatus.confirmed);
-
-      final page = await repository.list(
-        const AlertsQuery(status: AlertStatus.confirmed),
-      );
-
-      final alert = page.items.single;
-      expect(alert.status, AlertStatus.confirmed);
-      expect(alert.resolvedByName, 'Laura Gómez');
-      expect(alert.resolvedAt, isNotNull);
+      expect(params().containsKey('id'), isFalse);
+      expect(allOf('or'), isEmpty);
     });
 
     test('a database error becomes a Failure', () async {
@@ -241,18 +199,6 @@ void main() {
       body = jsonEncode([]);
 
       expect(repository.getById('nope'), throwsA(isA<NotFoundFailure>()));
-    });
-
-    test('shows the status of the session', () async {
-      status = HttpStatus.ok;
-      body = jsonEncode([_detailRow()]);
-      await resolveInSession('a1', AlertStatus.rejected);
-
-      final detail = await repository.getById('a1');
-
-      expect(detail.alert.status, AlertStatus.rejected);
-      expect(detail.alert.finalType, isNull);
-      expect(detail.alert.resolvedBy, 'an1');
     });
   });
 
@@ -317,15 +263,13 @@ void main() {
       expect(sent()['p_excluded_transaction_ids'], isEmpty);
     });
 
-    // The database checks the status under a lock, and the label is in the database.
-    test('makes one request and keeps nothing in memory', () async {
+    // The database checks the status under a lock and writes the labels.
+    test('makes one request', () async {
       answerResolved();
 
       await repository.resolve(reclassify);
 
       expect(requestCount, 1);
-      expect(localWrites.alertStatusFor('a1'), isNull);
-      expect(localWrites.labelFor(11), isNull);
     });
 
     Future<void> expectFailure(String key, Matcher failure) async {

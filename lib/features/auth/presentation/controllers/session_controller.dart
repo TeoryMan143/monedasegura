@@ -28,8 +28,6 @@ class SessionController extends Notifier<Analyst?> {
     final subscription = repository.authStateChanges().listen((analyst) {
       final analystChanged = analyst?.id != state?.id;
       state = analyst;
-      // The prototype's labels (LocalWritesStore) stay: every analyst who signs in while
-      // the app is open sees them, as they would in the shared database.
       if (analystChanged) invalidateCatalogs(ref);
     });
     ref.onDispose(subscription.cancel);

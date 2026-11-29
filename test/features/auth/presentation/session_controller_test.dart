@@ -4,9 +4,8 @@ import 'package:monedasegura/core/catalogs/catalog_providers.dart';
 import 'package:monedasegura/core/catalogs/catalog_repository.dart';
 import 'package:monedasegura/core/domain/confidence_level.dart';
 import 'package:monedasegura/core/domain/verdict.dart';
-import 'package:monedasegura/core/local_writes/local_writes_models.dart';
-import 'package:monedasegura/core/local_writes/local_writes_provider.dart';
-import 'package:monedasegura/core/local_writes/local_writes_store.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels.dart';
+import 'package:monedasegura/core/fake_backend/fake_labels_models.dart';
 import 'package:monedasegura/features/auth/data/auth_repository.dart';
 import 'package:monedasegura/features/auth/data/fake_auth_repository.dart';
 import 'package:monedasegura/features/auth/presentation/controllers/session_controller.dart';
@@ -30,9 +29,7 @@ void main() {
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
         catalogRepositoryProvider.overrideWithValue(catalogs),
-        localWritesStoreProvider.overrideWithValue(
-          LocalWritesStore(delay: Duration.zero),
-        ),
+        fakeLabelsProvider.overrideWithValue(FakeLabels(delay: Duration.zero)),
       ],
     );
     addTearDown(() {
@@ -55,9 +52,9 @@ void main() {
     expect(catalogs.currencyLoads, 2);
   });
 
-  test('signing out keeps the local writes for the next analyst', () async {
+  test('signing out keeps the fake labels for the next analyst', () async {
     await signIn();
-    final store = container.read(localWritesStoreProvider);
+    final store = container.read(fakeLabelsProvider);
     await store.saveLabel(
       transactionId: 1,
       values: const LabelValues(

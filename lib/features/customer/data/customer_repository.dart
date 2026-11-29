@@ -5,8 +5,7 @@ import '../../../core/config/env.dart';
 import '../../../core/domain/alert_status.dart';
 import '../../../core/domain/page_result.dart';
 import '../../../core/errors/failure_mapper.dart';
-import '../../../core/local_writes/local_writes_provider.dart';
-import '../../../core/local_writes/local_writes_store.dart';
+import '../../../core/fake_backend/fake_labels.dart';
 import '../../../core/supabase/supabase_client_provider.dart';
 import '../domain/customer_activity.dart';
 import '../domain/customer_transaction.dart';
@@ -24,10 +23,9 @@ import 'fake_customer_repository.dart';
 /// A transaction belongs to the customer when one of their accounts is its source or its
 /// destination, so a transfer between two customers shows in both views.
 class CustomerRepository {
-  CustomerRepository(this._client, this._localWrites);
+  CustomerRepository(this._client);
 
   final SupabaseClient _client;
-  final LocalWritesStore _localWrites;
 
   static const _view = 'v_transactions_list';
   static const _columns =
@@ -105,19 +103,11 @@ class CustomerRepository {
         range,
         accountId,
       );
-      // Labels saved in this session are not in the database yet: count the ones on
-      // transactions of the range that the database still has unlabeled.
-      final localIds = _localWrites.labeledTransactionIds.toList();
       final counts = await Future.wait([
         count().eq('is_labeled', true),
         count(),
-        if (localIds.isNotEmpty)
-          count().eq('is_labeled', false).inFilter('id', localIds),
       ]);
-      return LabelProgress(
-        labeled: counts[0] + (localIds.isEmpty ? 0 : counts[2]),
-        total: counts[1],
-      );
+      return LabelProgress(labeled: counts[0], total: counts[1]);
     } catch (error) {
       throw mapToFailure(error);
     }
@@ -172,9 +162,9 @@ class CustomerRepository {
               .range(query.from, query.to)
               .count(CountOption.exact);
       return PageResult(
-        items: withLocalLabels([
+        items: [
           for (final row in response.data) CustomerTransaction.fromJson(row),
-        ], _localWrites),
+        ],
         total: response.count,
       );
     } catch (error) {
@@ -218,10 +208,10 @@ class CustomerRepository {
       final transactions = results[0];
       final events = results[1];
       return CustomerActivity(
-        transactions: withLocalLabels([
+        transactions: [
           for (final row in transactions.take(limit).toList().reversed)
             CustomerTransaction.fromJson(row),
-        ], _localWrites),
+        ],
         securityEvents: [
           for (final row in events.take(limit).toList().reversed)
             SecurityEvent.fromJson(row),
@@ -251,26 +241,11 @@ class CustomerRepository {
   }
 }
 
-/// [rows] with the labels saved in this session, which the database does not have yet.
-List<CustomerTransaction> withLocalLabels(
-  List<CustomerTransaction> rows,
-  LocalWritesStore localWrites,
-) => [
-  for (final row in rows)
-    switch (localWrites.labelFor(row.id)) {
-      final local? => row.copyWith(
-        isLabeled: true,
-        verdict: local.values.verdict,
-      ),
-      null => row,
-    },
-];
-
 /// The customer repository of the app. With `--dart-define=USE_FAKE_DATA=true` (no
 /// backend) it is [FakeCustomerRepository].
-final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
-  final localWrites = ref.watch(localWritesStoreProvider);
-  return Env.useFakeData
-      ? FakeCustomerRepository(localWrites)
-      : CustomerRepository(ref.watch(supabaseClientProvider), localWrites);
-}, name: 'customerRepositoryProvider');
+final customerRepositoryProvider = Provider<CustomerRepository>(
+  (ref) => Env.useFakeData
+      ? FakeCustomerRepository(ref.watch(fakeLabelsProvider))
+      : CustomerRepository(ref.watch(supabaseClientProvider)),
+  name: 'customerRepositoryProvider',
+);
