@@ -72,12 +72,15 @@ void main() {
   late int requestCount;
   var status = HttpStatus.partialContent;
   late String body;
+  // When set, a page that starts past it answers as PostgREST does.
+  int? rows;
 
   setUp(() async {
     status = HttpStatus.partialContent;
     body = jsonEncode([_row()]);
     request = null;
     requestCount = 0;
+    rows = null;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((incoming) async {
       request = incoming.uri;
@@ -88,11 +91,22 @@ void main() {
         'accept': incoming.headers.value('accept') ?? '',
       };
       requestBody = await utf8.decoder.bind(incoming).join();
+      final offset = int.parse(incoming.uri.queryParameters['offset'] ?? '0');
+      final pastEnd = rows != null && offset > rows!;
       incoming.response
-        ..statusCode = status
+        ..statusCode = pastEnd
+            ? HttpStatus.requestedRangeNotSatisfiable
+            : status
         ..headers.contentType = ContentType.json
-        ..headers.set('content-range', '0-0/37')
-        ..write(body);
+        ..headers.set('content-range', '0-0/${rows ?? 37}')
+        ..write(
+          pastEnd
+              ? jsonEncode({
+                  'code': 'PGRST103',
+                  'message': 'Requested range not satisfiable',
+                })
+              : body,
+        );
       await incoming.response.close();
     });
     client = SupabaseClient(
@@ -150,6 +164,21 @@ void main() {
 
       expect(params()['offset'], '100');
       expect(params()['limit'], '50');
+    });
+
+    test('a page past the end comes back empty with the total', () async {
+      rows = 20;
+
+      final page = await repository.list(
+        const AlertsQuery(page: 2, minScore: 80),
+      );
+
+      expect(page.items, isEmpty);
+      expect(page.total, 20);
+      // The total comes from the first page, with the same filters.
+      expect(requestCount, 2);
+      expect(params()['offset'], '0');
+      expect(params()['score'], 'gte.80');
     });
 
     test('the score and the suggested type filter in the query', () async {

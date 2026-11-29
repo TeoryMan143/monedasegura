@@ -5,6 +5,8 @@ import 'package:monedasegura/core/domain/alert_status.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/page_result.dart';
 import 'package:monedasegura/core/errors/failure.dart';
+import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
+import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/features/alerts/data/alerts_repository.dart';
 import 'package:monedasegura/features/alerts/domain/ai_alert.dart';
 import 'package:monedasegura/features/alerts/domain/alert_detail.dart';
@@ -15,6 +17,8 @@ import 'package:monedasegura/features/auth/domain/analyst.dart';
 import 'package:monedasegura/features/auth/presentation/controllers/session_controller.dart';
 import 'package:monedasegura/features/customer/domain/customer_view.dart';
 import 'package:monedasegura/features/customer/presentation/controllers/customer_view_controller.dart';
+
+import '../../../helpers/fake_realtime.dart';
 
 class _MockRepository extends Mock implements AlertsRepository {}
 
@@ -51,6 +55,7 @@ const _input = ResolveAlertInput(
 
 void main() {
   late _MockRepository repository;
+  late FakeRealtimeService realtime;
 
   setUpAll(() {
     registerFallbackValue(const AlertsQuery());
@@ -71,6 +76,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         alertsRepositoryProvider.overrideWithValue(repository),
+        realtimeServiceProvider.overrideWithValue(realtime = fakeRealtime()),
         sessionProvider.overrideWith(
           signedIn ? _SignedInSession.new : _SignedOutSession.new,
         ),
@@ -111,6 +117,29 @@ void main() {
     final result = await containerFor().read(alertDetailProvider('a1').future);
 
     expect(result.modelVersion, 'v2.1');
+  });
+
+  test('an open alert reloads only when Realtime names it', () async {
+    final detail = AlertDetail(
+      alert: _alert,
+      modelVersion: 'v2.1',
+      reasons: const [],
+      transactions: const [],
+    );
+    when(() => repository.getById('a1')).thenAnswer((_) async => detail);
+    final container = containerFor();
+    container.listen(alertDetailProvider('a1'), (_, _) {});
+    await container.read(alertDetailProvider('a1').future);
+
+    realtime.simulateAlertChange('a2');
+    await Future<void>.delayed(Duration.zero);
+    await container.read(alertDetailProvider('a1').future);
+    verify(() => repository.getById('a1')).called(1);
+
+    realtime.simulateAlertChange('a1');
+    await Future<void>.delayed(Duration.zero);
+    await container.read(alertDetailProvider('a1').future);
+    verify(() => repository.getById('a1')).called(1);
   });
 
   test('resolving sends the input and reloads the inbox', () async {
