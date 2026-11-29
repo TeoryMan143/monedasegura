@@ -13,6 +13,8 @@ import 'package:monedasegura/core/catalogs/fake_catalog_repository.dart';
 import 'package:monedasegura/core/domain/alert_status.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/errors/failure.dart';
+import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
+import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/core/ui/kit.dart';
 import 'package:monedasegura/features/alerts/data/alerts_repository.dart';
@@ -26,6 +28,7 @@ import 'package:monedasegura/features/alerts/presentation/widgets/alert_detail_s
 import 'package:monedasegura/features/auth/domain/analyst.dart';
 import 'package:monedasegura/features/auth/presentation/controllers/session_controller.dart';
 
+import '../../../helpers/fake_realtime.dart';
 import '../../../helpers/icon_button_tooltips.dart';
 
 class _MockRepository extends Mock implements AlertsRepository {}
@@ -113,6 +116,7 @@ void main() {
   late _MockRepository repository;
   late int backs;
   late List<String> opened;
+  late FakeRealtimeService realtime;
 
   setUp(() {
     repository = _MockRepository();
@@ -134,6 +138,7 @@ void main() {
         overrides: [
           alertsRepositoryProvider.overrideWithValue(repository),
           sessionProvider.overrideWith(_SignedIn.new),
+          realtimeServiceProvider.overrideWithValue(realtime = fakeRealtime()),
           catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
         ],
         child: MaterialApp(
@@ -320,6 +325,28 @@ void main() {
       );
       expect(find.textContaining('Pendiente de verificación'), findsNothing);
 
+      await tester.tap(find.text('Resolver alerta'));
+      await tester.pump();
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('while it is open shows it without reloading by hand', (
+      tester,
+    ) async {
+      var detail = _detail;
+      when(() => repository.getById('a1')).thenAnswer((_) async => detail);
+      await pumpScreen(tester);
+      expect(find.text('Esta alerta la resolvió otro analista'), findsNothing);
+
+      // Another analyst resolves it: the database announces the change.
+      detail = resolvedBy();
+      realtime.simulateAlertChange('a1');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Esta alerta la resolvió otro analista'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Resolver alerta'));
       await tester.pump();
       expect(opened, isEmpty);

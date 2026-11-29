@@ -32,5 +32,12 @@ class AlertsQueryNotifier extends Notifier<AlertsQuery> {
     state = state.copyWith(page: page);
   }
 
+  /// Goes back to the last page that exists for [total] alerts, when the current one is
+  /// past it: another analyst resolved the alerts it showed (HU-06, HU-16).
+  void leavePageIfPastEnd(int total) {
+    final lastPage = total == 0 ? 1 : (total / state.pageSize).ceil();
+    if (state.page > lastPage) state = state.copyWith(page: lastPage);
+  }
+
   void reset() => state = const AlertsQuery();
 }

@@ -69,6 +69,23 @@ void main() {
     expect(query(), const AlertsQuery());
   });
 
+  test('a page past the end goes back to the last one that exists', () {
+    notifier.setMinScore(80);
+    notifier.setPage(3);
+
+    // 60 alerts still fill page 3.
+    notifier.leavePageIfPastEnd(60);
+    expect(query().page, 3);
+
+    // 50 alerts are exactly two pages.
+    notifier.leavePageIfPastEnd(50);
+    expect(query().page, 2);
+    expect(query().minScore, 80);
+
+    notifier.leavePageIfPastEnd(0);
+    expect(query().page, 1);
+  });
+
   test('from and to are the range of the page', () {
     notifier.setPageSize(50);
     notifier.setPage(3);

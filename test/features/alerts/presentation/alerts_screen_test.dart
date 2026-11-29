@@ -13,6 +13,8 @@ import 'package:monedasegura/core/domain/alert_status.dart';
 import 'package:monedasegura/core/domain/fraud_type.dart';
 import 'package:monedasegura/core/domain/page_result.dart';
 import 'package:monedasegura/core/errors/failure.dart';
+import 'package:monedasegura/core/realtime/fake_realtime_service.dart';
+import 'package:monedasegura/core/realtime/realtime_service.dart';
 import 'package:monedasegura/core/theme/app_theme.dart';
 import 'package:monedasegura/core/ui/kit.dart';
 import 'package:monedasegura/features/alerts/data/alerts_repository.dart';
@@ -22,6 +24,7 @@ import 'package:monedasegura/features/alerts/presentation/alerts_screen.dart';
 import 'package:monedasegura/features/alerts/presentation/controllers/alerts_providers.dart';
 import 'package:monedasegura/features/alerts/presentation/controllers/alerts_query_controller.dart';
 
+import '../../../helpers/fake_realtime.dart';
 import '../../../helpers/icon_button_tooltips.dart';
 
 class _MockRepository extends Mock implements AlertsRepository {}
@@ -53,6 +56,7 @@ void main() {
 
   late _MockRepository repository;
   late List<String> opened;
+  late FakeRealtimeService realtime;
 
   setUp(() {
     repository = _MockRepository();
@@ -69,6 +73,7 @@ void main() {
         overrides: [
           alertsRepositoryProvider.overrideWithValue(repository),
           catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
+          realtimeServiceProvider.overrideWithValue(realtime = fakeRealtime()),
         ],
         child: MaterialApp(
           theme: AppTheme.light(),
@@ -297,6 +302,71 @@ void main() {
     await tester.tap(find.widgetWithText(AppButton, 'Limpiar filtros').last);
     await tester.pumpAndSettle();
     expect(find.text('No hay alertas pendientes'), findsOneWidget);
+  });
+
+  group('when another analyst resolves alerts', () {
+    AlertsQueryNotifier notifierOf(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(AlertsScreen)))
+            .read(alertsQueryProvider.notifier);
+
+    AlertsQuery queryOf(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(AlertsScreen)))
+            .read(alertsQueryProvider);
+
+    testWidgets('the inbox reloads and keeps its filters and page', (
+      tester,
+    ) async {
+      var items = [
+        _alert('1', 'Juan Pérez', 92, FraudType.accountTakeover),
+        _alert('2', 'Pedro Alves', 88, FraudType.moneyMule),
+      ];
+      var total = 60;
+      when(() => repository.list(any()))
+          .thenAnswer((_) async => PageResult(items: items, total: total));
+      await pumpScreen(tester);
+      notifierOf(tester)
+        ..setMinScore(80)
+        ..setPage(2);
+      await tester.pumpAndSettle();
+      final before = queryOf(tester);
+
+      items = [items.last];
+      total = 59;
+      realtime.simulateAlertChange('1');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Juan Pérez'), findsNothing);
+      expect(find.text('Pedro Alves'), findsOneWidget);
+      expect(find.text('Mostrando 26–50 de 59 alertas'), findsOneWidget);
+      expect(queryOf(tester), before);
+    });
+
+    testWidgets('a page left past the end goes back to the last one', (
+      tester,
+    ) async {
+      var total = 30;
+      when(() => repository.list(any())).thenAnswer((invocation) async {
+        final query = invocation.positionalArguments.single as AlertsQuery;
+        return PageResult(
+          items: [
+            if (query.from < total)
+              _alert('1', 'Juan Pérez', 92, FraudType.accountTakeover),
+          ],
+          total: total,
+        );
+      });
+      await pumpScreen(tester);
+      notifierOf(tester).setPage(2);
+      await tester.pumpAndSettle();
+
+      total = 20;
+      realtime.simulateAlertChange('9');
+      await tester.pumpAndSettle();
+
+      expect(queryOf(tester).page, 1);
+      expect(find.text('Juan Pérez'), findsOneWidget);
+      expect(find.text('No hay alertas pendientes'), findsNothing);
+    });
   });
 
   testWidgets('a click on a row opens that alert', (tester) async {
