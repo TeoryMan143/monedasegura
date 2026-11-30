@@ -74,13 +74,22 @@ class SupabaseRealtimeGateway implements RealtimeGateway {
 /// of changes within [burstWindow].
 ///
 /// The status follows the channel: `subscribed` is «Conectado»; an error, a timeout or
-/// a closed channel is «Reconectando…» while the client rejoins by itself, and
-/// «Sin conexión» when it has not come back after [offlineAfter].
+/// a closed channel is «Reconectando…», and «Sin conexión» when it has not come back
+/// after [offlineAfter].
+///
+/// The Supabase client rejoins a channel after a socket drop, but not one the server
+/// closed, nor one whose `postgres_changes` failed while it stays joined (both happen,
+/// e.g. when the server drops the socket). So when the channel has not reported
+/// `subscribed` again within [reopenAfter] (doubling on every attempt, up to
+/// [maxReopenAfter]) the service closes it and opens a new one. Once it is back,
+/// [resynced] fires so the screens reload what changed while it was down.
 class SupabaseRealtimeService with RealtimeStreams implements RealtimeService {
   SupabaseRealtimeService(
     this._gateway, {
     this.burstWindow = BurstBuffer.defaultWindow,
     this.offlineAfter = const Duration(seconds: 15),
+    this.reopenAfter = const Duration(seconds: 3),
+    this.maxReopenAfter = const Duration(seconds: 30),
   }) {
     _alerts = BurstBuffer(window: burstWindow, onFlush: emitAlertsChanged);
     _labels = BurstBuffer(window: burstWindow, onFlush: emitLabelsChanged);
@@ -93,14 +102,29 @@ class SupabaseRealtimeService with RealtimeStreams implements RealtimeService {
   final RealtimeGateway _gateway;
   final Duration burstWindow;
   final Duration offlineAfter;
+  final Duration reopenAfter;
+  final Duration maxReopenAfter;
 
   late final BurstBuffer<String> _alerts;
   late final BurstBuffer<int> _labels;
   late final BurstBuffer<String> _notifications;
   CloseChannel? _close;
   Timer? _offlineTimer;
+  Timer? _reopenTimer;
 
-  /// Grows on every [start] and [stop], so callbacks of a closed channel are ignored.
+  /// The analyst whose channel is open, or null when stopped.
+  String? _analystId;
+
+  /// Reopens since the channel was last `subscribed`, for the backoff.
+  int _reopenAttempts = 0;
+
+  /// Whether the channel was down since it was last `subscribed`, so the next
+  /// `subscribed` fires [resynced].
+  bool _missedChanges = false;
+
+  /// Grows on every channel opened or closed, so callbacks of an old channel are
+  /// ignored. It also makes every topic unique: a new channel never shares the topic of
+  /// the one being closed, whose late `phx_leave` could otherwise end it on the server.
   int _session = 0;
 
   static List<TableChange> changesFor(String analystId) => [
@@ -123,9 +147,36 @@ class SupabaseRealtimeService with RealtimeStreams implements RealtimeService {
   @override
   void start(String analystId) {
     stop();
-    final session = _session;
+    _analystId = analystId;
+    _open();
+  }
+
+  @override
+  void stop() {
+    _analystId = null;
+    _closeChannel();
+    _alerts.cancel();
+    _labels.cancel();
+    _notifications.cancel();
+    _offlineTimer?.cancel();
+    _offlineTimer = null;
+    _reopenAttempts = 0;
+    _missedChanges = false;
+    setStatus(ConnectionStatus.connected);
+  }
+
+  @override
+  void dispose() {
+    stop();
+    closeStreams();
+  }
+
+  void _open() {
+    final analystId = _analystId;
+    if (analystId == null) return;
+    final session = ++_session;
     _close = _gateway.open(
-      'moneda-segura-$analystId',
+      'moneda-segura-$analystId-$session',
       changes: changesFor(analystId),
       onChange: (change, row) {
         if (session == _session) _route(change.table, row);
@@ -136,24 +187,13 @@ class SupabaseRealtimeService with RealtimeStreams implements RealtimeService {
     );
   }
 
-  @override
-  void stop() {
+  void _closeChannel() {
     _session++;
-    _alerts.cancel();
-    _labels.cancel();
-    _notifications.cancel();
-    _offlineTimer?.cancel();
-    _offlineTimer = null;
+    _reopenTimer?.cancel();
+    _reopenTimer = null;
     final close = _close;
     _close = null;
     if (close != null) unawaited(close());
-    setStatus(ConnectionStatus.connected);
-  }
-
-  @override
-  void dispose() {
-    stop();
-    closeStreams();
   }
 
   void _route(String table, Map<String, dynamic> row) {
@@ -173,9 +213,17 @@ class SupabaseRealtimeService with RealtimeStreams implements RealtimeService {
     if (status == RealtimeSubscribeStatus.subscribed) {
       _offlineTimer?.cancel();
       _offlineTimer = null;
+      _reopenTimer?.cancel();
+      _reopenTimer = null;
+      _reopenAttempts = 0;
       setStatus(ConnectionStatus.connected);
+      if (_missedChanges) {
+        _missedChanges = false;
+        emitResynced();
+      }
       return;
     }
+    _missedChanges = true;
     if (currentStatus == ConnectionStatus.connected) {
       setStatus(ConnectionStatus.reconnecting);
     }
@@ -183,5 +231,22 @@ class SupabaseRealtimeService with RealtimeStreams implements RealtimeService {
       offlineAfter,
       () => setStatus(ConnectionStatus.offline),
     );
+    _reopenTimer ??= Timer(_reopenDelay(), _reopen);
+  }
+
+  Duration _reopenDelay() {
+    final delay = reopenAfter * (1 << _reopenAttempts.clamp(0, 10));
+    return delay < maxReopenAfter ? delay : maxReopenAfter;
+  }
+
+  /// Replaces a channel that did not come back by itself with a new one.
+  void _reopen() {
+    _reopenTimer = null;
+    if (_analystId == null) return;
+    _reopenAttempts++;
+    _closeChannel();
+    _open();
+    // If the new channel never reports a status (no socket at all), try again.
+    _reopenTimer = Timer(_reopenDelay(), _reopen);
   }
 }

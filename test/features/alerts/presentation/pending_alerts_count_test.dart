@@ -77,6 +77,17 @@ void main() {
     expect(await container.read(pendingAlertsCountProvider.future), 5);
   });
 
+  test('reloads after Realtime reconnects', () async {
+    container = createContainer();
+    await container.read(pendingAlertsCountProvider.future);
+
+    // Alerts may have changed while the channel was down.
+    realtime.simulateResync();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(await container.read(pendingAlertsCountProvider.future), 5);
+  });
+
   test(
     'resolving an alert here drops it without waiting for Realtime',
     () async {

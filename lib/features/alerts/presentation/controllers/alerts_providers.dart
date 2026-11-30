@@ -23,15 +23,19 @@ final alertsRepositoryProvider = Provider<AlertsRepository>(
 
 /// Reloads the provider of [ref] when Realtime says that alerts changed: a new alert
 /// from the AI, or one that another analyst resolved (HU-16). With [onlyAlertId], only
-/// when that alert is among them. Features never open channels: they only listen to the
+/// when that alert is among them. Always after a reconnect, since what changed while the
+/// channel was down is unknown. Features never open channels: they only listen to the
 /// service.
 void _reloadOnAlertChanges(Ref ref, {String? onlyAlertId}) {
-  final subscription = ref.watch(realtimeServiceProvider).alertsChanged.listen((
-    ids,
-  ) {
+  final realtime = ref.watch(realtimeServiceProvider);
+  final changes = realtime.alertsChanged.listen((ids) {
     if (onlyAlertId == null || ids.contains(onlyAlertId)) ref.invalidateSelf();
   });
-  ref.onDispose(subscription.cancel);
+  final resync = realtime.resynced.listen((_) => ref.invalidateSelf());
+  ref.onDispose(() {
+    changes.cancel();
+    resync.cancel();
+  });
 }
 
 /// One page of the inbox for [AlertsQuery] (HU-06), reloaded on Realtime alert changes.

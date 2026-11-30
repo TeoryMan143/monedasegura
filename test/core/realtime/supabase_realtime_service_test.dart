@@ -59,6 +59,8 @@ void main() {
       gateway,
       burstWindow: _burst,
       offlineAfter: const Duration(milliseconds: 80),
+      reopenAfter: const Duration(milliseconds: 200),
+      maxReopenAfter: const Duration(milliseconds: 400),
     );
   });
 
@@ -158,6 +160,66 @@ void main() {
       ConnectionStatus.reconnecting,
       ConnectionStatus.offline,
     ]);
+  });
+
+  test('a closed channel is replaced by a new one, which resyncs', () async {
+    final statuses = <ConnectionStatus>[];
+    final statusSub = service.connectionStatus().listen(statuses.add);
+    addTearDown(statusSub.cancel);
+    var resyncs = 0;
+    final resyncSub = service.resynced.listen((_) => resyncs++);
+    addTearDown(resyncSub.cancel);
+    service.start('analyst-1');
+    final first = gateway.last
+      ..onStatus(RealtimeSubscribeStatus.subscribed, null);
+
+    // The server ended the channel: the Supabase client will not rejoin it.
+    first.onStatus(RealtimeSubscribeStatus.closed, null);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+
+    expect(first.closed, isTrue);
+    expect(gateway.channels, hasLength(2));
+    expect(gateway.last.name, isNot(first.name));
+    expect(statuses.last, ConnectionStatus.offline);
+
+    gateway.last
+      ..onStatus(RealtimeSubscribeStatus.subscribed, null)
+      ..push('notifications', {'id': 'n1', 'analyst_id': 'analyst-1'});
+    final inserted = await service.notificationsInserted.first;
+    expect(statuses.last, ConnectionStatus.connected);
+    expect(resyncs, 1);
+    expect(inserted, {'n1'});
+  });
+
+  test('a channel the client rejoins in time is kept, and resyncs', () async {
+    var resyncs = 0;
+    final subscription = service.resynced.listen((_) => resyncs++);
+    addTearDown(subscription.cancel);
+    service.start('analyst-1');
+
+    gateway.last.onStatus(RealtimeSubscribeStatus.subscribed, null);
+    await Future<void>.delayed(Duration.zero);
+    expect(resyncs, 0, reason: 'the first subscribe has nothing to catch up');
+
+    gateway.last
+      ..onStatus(RealtimeSubscribeStatus.channelError, 'socket')
+      ..onStatus(RealtimeSubscribeStatus.subscribed, null);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+
+    expect(gateway.channels, hasLength(1));
+    expect(resyncs, 1);
+  });
+
+  test('a channel that never answers is retried with backoff', () async {
+    service.start('analyst-1');
+    gateway.last.onStatus(RealtimeSubscribeStatus.timedOut, null);
+
+    // 200 ms, then 400 ms (the cap) between attempts.
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    expect(gateway.channels, hasLength(2));
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    expect(gateway.channels, hasLength(3));
+    expect(gateway.channels.take(2).every((c) => c.closed), isTrue);
   });
 
   test('stop closes the channel and ignores late changes', () async {

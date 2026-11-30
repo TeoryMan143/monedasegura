@@ -42,10 +42,7 @@ Future<_Bell> _pumpBell(WidgetTester tester) async {
   final opened = <String>[];
   await tester.pumpWidget(
     ProviderScope(
-      overrides: shellOverrides(
-        notifications: repository,
-        realtime: realtime,
-      ),
+      overrides: shellOverrides(notifications: repository, realtime: realtime),
       child: MaterialApp(
         theme: AppTheme.light(),
         home: Scaffold(
@@ -119,6 +116,31 @@ void main() {
     expect(find.text('2'), findsOneWidget);
 
     // Let the toast close by itself so no timer is left.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('after a reconnect the notifications missed meanwhile show up', (
+    tester,
+  ) async {
+    final bell = await _pumpBell(tester);
+
+    // Inserted while the channel was down: its realtime event never arrives.
+    bell.repository.insert(
+      _notification(
+        'n3',
+        read: false,
+        age: Duration.zero,
+        code: 'AL-1043',
+        score: 88,
+      ),
+    );
+    bell.realtime.simulateResync();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nueva alerta AL-1043'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
   });

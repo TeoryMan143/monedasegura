@@ -16,11 +16,14 @@ Duration? _noAutoRetry(int retryCount, Object error) => null;
 /// because another analyst labeled (HU-16). The range, account, page and selection
 /// stay; the table keeps its rows while the new ones load.
 void _reloadOnLabelChanges(Ref ref) {
-  final subscription = ref
-      .watch(realtimeServiceProvider)
-      .labelsChanged
-      .listen((_) => ref.invalidateSelf());
-  ref.onDispose(subscription.cancel);
+  final realtime = ref.watch(realtimeServiceProvider);
+  final changes = realtime.labelsChanged.listen((_) => ref.invalidateSelf());
+  // After a reconnect: the changes made while the channel was down never arrive.
+  final resync = realtime.resynced.listen((_) => ref.invalidateSelf());
+  ref.onDispose(() {
+    changes.cancel();
+    resync.cancel();
+  });
 }
 
 /// The customer, their accounts and pending alerts: the part of A-02 that does not

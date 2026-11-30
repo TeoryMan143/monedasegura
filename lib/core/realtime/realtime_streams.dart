@@ -10,12 +10,14 @@ mixin RealtimeStreams {
   final _alerts = StreamController<Set<String>>.broadcast();
   final _labels = StreamController<Set<int>>.broadcast();
   final _notifications = StreamController<Set<String>>.broadcast();
+  final _resynced = StreamController<void>.broadcast();
   final _status = StreamController<ConnectionStatus>.broadcast();
   ConnectionStatus _current = ConnectionStatus.connected;
 
   Stream<Set<String>> get alertsChanged => _alerts.stream;
   Stream<Set<int>> get labelsChanged => _labels.stream;
   Stream<Set<String>> get notificationsInserted => _notifications.stream;
+  Stream<void> get resynced => _resynced.stream;
 
   ConnectionStatus get currentStatus => _current;
 
@@ -27,8 +29,11 @@ mixin RealtimeStreams {
   void emitAlertsChanged(Set<String> ids) => _emit(_alerts, ids);
   void emitLabelsChanged(Set<int> transactionIds) =>
       _emit(_labels, transactionIds);
-  void emitNotificationsInserted(Set<String> ids) =>
-      _emit(_notifications, ids);
+  void emitNotificationsInserted(Set<String> ids) => _emit(_notifications, ids);
+
+  void emitResynced() {
+    if (!_resynced.isClosed) _resynced.add(null);
+  }
 
   void setStatus(ConnectionStatus status) {
     if (status == _current || _status.isClosed) return;
@@ -40,6 +45,7 @@ mixin RealtimeStreams {
     _alerts.close();
     _labels.close();
     _notifications.close();
+    _resynced.close();
     _status.close();
   }
 
