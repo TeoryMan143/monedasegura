@@ -15,11 +15,14 @@ Duration? _noAutoRetry(int retryCount, Object error) => null;
 /// the filters, the sort and the selection stay; the table keeps its rows while the new
 /// ones load. Features never open channels: they only listen to the service.
 void _reloadOnLabelChanges(Ref ref) {
-  final subscription = ref
-      .watch(realtimeServiceProvider)
-      .labelsChanged
-      .listen((_) => ref.invalidateSelf());
-  ref.onDispose(subscription.cancel);
+  final realtime = ref.watch(realtimeServiceProvider);
+  final changes = realtime.labelsChanged.listen((_) => ref.invalidateSelf());
+  // After a reconnect: the changes made while the channel was down never arrive.
+  final resync = realtime.resynced.listen((_) => ref.invalidateSelf());
+  ref.onDispose(() {
+    changes.cancel();
+    resync.cancel();
+  });
 }
 
 /// The page of the A-01 list for a query (HU-02), reloaded on Realtime label changes. Waits for the `countries` catalog,

@@ -26,6 +26,10 @@ abstract interface class RealtimeService {
   /// the bell counter and the «Nueva alerta» toast.
   Stream<Set<String>> get notificationsInserted;
 
+  /// Fires when the channels are back after a drop. Changes made while they were down
+  /// never arrive, so every listener reloads what it shows (the ids are unknown).
+  Stream<void> get resynced;
+
   /// The current status first, then every change. The top bar shows it only when it
   /// is not [ConnectionStatus.connected].
   Stream<ConnectionStatus> connectionStatus();

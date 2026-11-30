@@ -178,6 +178,9 @@ Supabase (RLS, views, RPCs) → Repository (data) → provider / Notifier → Wi
   not refetch 100 times.
 - `connectionStatusProvider` (`connected`, `reconnecting`, `offline`) comes from the channel
   status. The top bar shows "Reconectando…" only when it is not `connected`.
+- A channel that does not come back by itself (closed by the server, or failed while still
+  joined) is replaced by a new one with backoff. Once it is back, `resynced` fires and every
+  listener reloads, because changes made while it was down never arrive.
 - An alert resolved by someone else leaves the pending list for everyone. If the current
   analyst has it open, show an inline banner and disable "Resolver alerta".
 

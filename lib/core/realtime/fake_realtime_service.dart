@@ -63,4 +63,7 @@ class FakeRealtimeService with RealtimeStreams implements RealtimeService {
 
   void simulateNotification(String notificationId) =>
       emitNotificationsInserted({notificationId});
+
+  /// The channels came back after a drop: listeners reload.
+  void simulateResync() => emitResynced();
 }
